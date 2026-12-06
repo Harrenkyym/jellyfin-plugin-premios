@@ -1,0 +1,136 @@
+/* Plugin «Premios» — estilos para Jellyfin web. Usa los colores del tema activo cuando puede. */
+
+.premios-seccion {
+    margin-top: 1.5em;
+}
+
+.premios-titulo {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .2em .8em;
+}
+
+.premios-resumen {
+    font-size: .6em;
+    font-weight: 400;
+    opacity: .7;
+}
+
+.premios-lista {
+    display: flex;
+    flex-direction: column;
+    gap: .7em;
+    padding-right: 3.3%;
+}
+
+.premios-fila {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .4em 1em;
+}
+
+.premios-edicion {
+    min-width: 9em;
+    font-weight: 600;
+}
+
+.premios-edicion a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.premios-edicion a:hover,
+.premios-edicion a:focus {
+    text-decoration: underline;
+}
+
+.premios-anio {
+    opacity: .75;
+    font-weight: 400;
+}
+
+.premios-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45em;
+}
+
+.premios-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35em;
+    padding: .3em .75em .3em .55em;
+    border-radius: 999px;
+    font-size: .9em;
+    line-height: 1.3;
+    color: inherit;
+    text-decoration: none;
+    border: 1px solid rgba(255, 255, 255, .25);
+    background: rgba(255, 255, 255, .06);
+    transition: background .15s ease, border-color .15s ease;
+}
+
+a.premios-chip:hover,
+a.premios-chip:focus {
+    background: rgba(255, 255, 255, .16);
+    outline: none;
+}
+
+.premios-chip--ganadora {
+    border-color: #d4af37;
+    background: rgba(212, 175, 55, .16);
+}
+
+a.premios-chip--ganadora:hover,
+a.premios-chip--ganadora:focus {
+    background: rgba(212, 175, 55, .3);
+}
+
+.premios-icono {
+    font-size: 1.15em;
+    opacity: .7;
+}
+
+.premios-chip--ganadora .premios-icono {
+    color: #d4af37;
+    opacity: 1;
+}
+
+/* Temas claros */
+.theme-light .premios-chip,
+.layout-desktop.theme-light .premios-chip {
+    border-color: rgba(0, 0, 0, .25);
+    background: rgba(0, 0, 0, .04);
+}
+
+/* Banda diagonal «GANADORA» en la esquina superior izquierda del póster. */
+.premios-banda {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 46%;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
+    border-top-left-radius: inherit;
+}
+
+.premios-banda > span {
+    position: absolute;
+    top: 24%;
+    left: -32%;
+    width: 130%;
+    transform: rotate(-45deg);
+    text-align: center;
+    background: #d4af37;
+    color: #1b1b1b;
+    font-weight: 700;
+    font-size: clamp(.5rem, 1.1vw, .78rem);
+    letter-spacing: .08em;
+    line-height: 2;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
+    white-space: nowrap;
+}

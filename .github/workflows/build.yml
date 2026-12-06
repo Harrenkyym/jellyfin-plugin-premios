@@ -1,0 +1,38 @@
+name: Compilar y probar
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['manifest.json', '**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restaurar
+        run: dotnet restore Jellyfin.Plugin.Premios.sln
+
+      - name: Compilar
+        run: dotnet build Jellyfin.Plugin.Premios.sln -c Release --no-restore
+
+      - name: Pruebas
+        run: dotnet test Jellyfin.Plugin.Premios.sln -c Release --no-build --logger "console;verbosity=normal"
+
+      - name: Comprobar sintaxis del script web
+        run: node --check src/Jellyfin.Plugin.Premios/Web/premios.js
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jellyfin.Plugin.Premios
+          path: src/Jellyfin.Plugin.Premios/bin/Release/net10.0/Jellyfin.Plugin.Premios.dll

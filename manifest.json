@@ -1,0 +1,12 @@
+[
+  {
+    "guid": "2e4fb0b1-cc53-4cbc-b29b-2e263f158a3b",
+    "name": "Premios",
+    "description": "Lee el bloque <premios> del .nfo de cada película o serie y lo expone por API. En Jellyfin web (con File Transformation) añade a la ficha un bloque «Premios y nominaciones» enlazado a la colección de cada categoría, y una banda «GANADORA» en el póster de la ganadora solo dentro de la colección de su categoría.",
+    "overview": "Premios y nominaciones en la ficha, enlazados a su colección, y banda GANADORA en su categoría.",
+    "owner": "Harrenkyym",
+    "category": "Metadata",
+    "imageUrl": "https://raw.githubusercontent.com/Harrenkyym/jellyfin-plugin-premios/main/logo.png",
+    "versions": []
+  }
+]

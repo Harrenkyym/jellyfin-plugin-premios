@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Premios</title>
+</head>
+<body>
+    <div id="premiosConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="premiosConfigForm">
+                    <div class="verticalSection">
+                        <h2 class="sectionTitle">Premios</h2>
+                        <p>Lee el bloque <code>&lt;premios&gt;</code> del .nfo de cada película o serie y lo muestra en la ficha,
+                            enlazado a su colección de la biblioteca de premios. Dentro de la colección de cada categoría,
+                            la ganadora lleva una banda en el póster.</p>
+                        <p>Para Jellyfin web necesita el plugin <b>File Transformation</b>. La API
+                            (<code>/Premios/Items/{id}</code>, <code>/Premios/Colecciones/{id}/Ganadoras</code>) funciona sin él.</p>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="BibliotecaPremios">Biblioteca de premios</label>
+                        <input id="BibliotecaPremios" name="BibliotecaPremios" type="text" is="emby-input" required />
+                        <div class="fieldDescription">Nombre de la biblioteca cuyas carpetas son «Premio/Premio Año/Categoría».</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="MostrarBloqueFicha" name="MostrarBloqueFicha" type="checkbox" is="emby-checkbox" />
+                            <span>Mostrar el bloque de premios en la ficha</span>
+                        </label>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="TituloBloque">Título del bloque</label>
+                        <input id="TituloBloque" name="TituloBloque" type="text" is="emby-input" required />
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="MostrarBanda" name="MostrarBanda" type="checkbox" is="emby-checkbox" />
+                            <span>Banda en la ganadora dentro de la colección de su categoría</span>
+                        </label>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="TextoBanda">Texto de la banda</label>
+                        <input id="TextoBanda" name="TextoBanda" type="text" is="emby-input" required maxlength="20" />
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Guardar</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            var PremiosConfig = {
+                pluginUniqueId: '2e4fb0b1-cc53-4cbc-b29b-2e263f158a3b'
+            };
+
+            document.querySelector('#premiosConfigPage').addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(PremiosConfig.pluginUniqueId).then(function (c) {
+                    document.querySelector('#BibliotecaPremios').value = c.BibliotecaPremios;
+                    document.querySelector('#MostrarBloqueFicha').checked = c.MostrarBloqueFicha;
+                    document.querySelector('#TituloBloque').value = c.TituloBloque;
+                    document.querySelector('#MostrarBanda').checked = c.MostrarBanda;
+                    document.querySelector('#TextoBanda').value = c.TextoBanda;
+                    Dashboard.hideLoadingMsg();
+                });
+            });
+
+            document.querySelector('#premiosConfigForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(PremiosConfig.pluginUniqueId).then(function (c) {
+                    c.BibliotecaPremios = document.querySelector('#BibliotecaPremios').value.trim();
+                    c.MostrarBloqueFicha = document.querySelector('#MostrarBloqueFicha').checked;
+                    c.TituloBloque = document.querySelector('#TituloBloque').value.trim();
+                    c.MostrarBanda = document.querySelector('#MostrarBanda').checked;
+                    c.TextoBanda = document.querySelector('#TextoBanda').value.trim();
+                    ApiClient.updatePluginConfiguration(PremiosConfig.pluginUniqueId, c).then(function (r) {
+                        Dashboard.processPluginConfigurationUpdateResult(r);
+                    });
+                });
+                return false;
+            });
+        </script>
+    </div>
+</body>
+</html>

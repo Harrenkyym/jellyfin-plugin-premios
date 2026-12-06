@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Mime;
+using System.Reflection;
+using System.Security.Claims;
+using Jellyfin.Plugin.Premios.Modelo;
+using Jellyfin.Plugin.Premios.Servicios;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Library;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Jellyfin.Plugin.Premios.Api;
+
+/// <summary>
+/// API del plugin. La usan Jellyfin web (script inyectado) y el fork de Wholphin.
+/// Todas las rutas de datos exigen el token de Jellyfin del usuario y respetan lo que ese usuario puede ver.
+/// </summary>
+[ApiController]
+[Route("Premios")]
+[Produces(MediaTypeNames.Application.Json)]
+public class PremiosController : ControllerBase
+{
+    private const string ClaimUsuario = "Jellyfin-UserId";
+
+    private readonly ILibraryManager _biblioteca;
+    private readonly IUserManager _usuarios;
+    private readonly ServicioPremios _premios;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PremiosController"/> class.
+    /// </summary>
+    /// <param name="biblioteca">Biblioteca.</param>
+    /// <param name="usuarios">Usuarios.</param>
+    /// <param name="premios">Servicio de premios.</param>
+    public PremiosController(ILibraryManager biblioteca, IUserManager usuarios, ServicioPremios premios)
+    {
+        _biblioteca = biblioteca;
+        _usuarios = usuarios;
+        _premios = premios;
+    }
+
+    /// <summary>
+    /// Premios de un elemento. Si el elemento es una colección de categoría de la biblioteca Premios,
+    /// devuelve además sus ganadoras.
+    /// </summary>
+    /// <param name="itemId">Id del elemento.</param>
+    /// <returns>Premios y, en su caso, ganadoras.</returns>
+    /// <response code="200">Datos del elemento (listas vacías si no tiene premios).</response>
+    /// <response code="404">No existe o el usuario no puede verlo.</response>
+    [HttpGet("Items/{itemId}")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<RespuestaItem> GetItem([FromRoute] Guid itemId)
+    {
+        Func<BaseItem, bool>? visible = Visibilidad();
+        if (visible is null)
+        {
+            return Unauthorized();
+        }
+
+        BaseItem? item = _biblioteca.GetItemById(itemId);
+        if (item is null || !visible(item))
+        {
+            return NotFound();
+        }
+
+        List<PremioDto> premios = _premios.PremiosDe(item).Select(p => ADto(p, visible)).ToList();
+        string? carpeta = _premios.CarpetaRelativa(item);
+        bool esCategoria = item is BoxSet && carpeta is not null;
+        IReadOnlyList<Guid> ganadoras = esCategoria
+            ? _premios.Ganadoras((BoxSet)item, visible).Select(i => i.Id).ToList()
+            : Array.Empty<Guid>();
+
+        return new RespuestaItem(item.Id, premios, esCategoria, carpeta, ganadoras);
+    }
+
+    /// <summary>Ganadoras de una colección de categoría de la biblioteca Premios.</summary>
+    /// <param name="coleccionId">Id de la colección.</param>
+    /// <returns>Ids de las ganadoras.</returns>
+    /// <response code="200">Ganadoras (lista vacía si no es una categoría de Premios).</response>
+    /// <response code="404">No existe, no es una colección o el usuario no puede verla.</response>
+    [HttpGet("Colecciones/{coleccionId}/Ganadoras")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<RespuestaGanadoras> GetGanadoras([FromRoute] Guid coleccionId)
+    {
+        Func<BaseItem, bool>? visible = Visibilidad();
+        if (visible is null)
+        {
+            return Unauthorized();
+        }
+
+        if (_biblioteca.GetItemById(coleccionId) is not BoxSet coleccion || !visible(coleccion))
+        {
+            return NotFound();
+        }
+
+        return new RespuestaGanadoras(
+            coleccion.Id,
+            _premios.CarpetaRelativa(coleccion),
+            _premios.Ganadoras(coleccion, visible).Select(i => i.Id).ToList());
+    }
+
+    /// <summary>Opciones de presentación (para los clientes).</summary>
+    /// <returns>Configuración visible.</returns>
+    [HttpGet("Config")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<RespuestaConfig> GetConfig()
+    {
+        Configuration.PluginConfiguration c = Plugin.Instance?.Configuration ?? new Configuration.PluginConfiguration();
+        return new RespuestaConfig(
+            c.MostrarBloqueFicha,
+            c.TituloBloque,
+            c.MostrarBanda,
+            c.TextoBanda,
+            Plugin.Instance?.Version.ToString() ?? "0");
+    }
+
+    /// <summary>Script de Jellyfin web (lo inyecta File Transformation en index.html).</summary>
+    /// <returns>JavaScript.</returns>
+    [HttpGet("premios.js")]
+    [AllowAnonymous]
+    [Produces("application/javascript")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult GetScript() => Recurso("premios.js", "application/javascript; charset=utf-8");
+
+    /// <summary>Estilos de Jellyfin web.</summary>
+    /// <returns>CSS.</returns>
+    [HttpGet("premios.css")]
+    [AllowAnonymous]
+    [Produces("text/css")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult GetEstilos() => Recurso("premios.css", "text/css; charset=utf-8");
+
+    private ActionResult Recurso(string nombre, string tipo)
+    {
+        Stream? s = Assembly.GetExecutingAssembly()
+            .GetManifestResourceStream(typeof(Plugin).Namespace + ".Web." + nombre);
+        if (s is null)
+        {
+            return NotFound();
+        }
+
+        // Las URL llevan ?v=<versión>: se puede cachear sin miedo.
+        Response.Headers.CacheControl = "public, max-age=86400";
+        return File(s, tipo);
+    }
+
+    private Func<BaseItem, bool>? Visibilidad()
+    {
+        string? id = User.FindFirstValue(ClaimUsuario);
+        if (!Guid.TryParse(id, out Guid uid))
+        {
+            return null;
+        }
+
+        var usuario = _usuarios.GetUserById(uid);
+        if (usuario is null)
+        {
+            return null;
+        }
+
+        return i => i.IsVisible(usuario);
+    }
+
+    private PremioDto ADto(Premio p, Func<BaseItem, bool> visible)
+    {
+        Guid? Id(string? carpeta)
+        {
+            BaseItem? i = _premios.Resolver(carpeta);
+            return i is not null && visible(i) ? i.Id : null;
+        }
+
+        string? edicion = null, premio = null;
+        if (p.Carpeta is not null)
+        {
+            string[] partes = p.Carpeta.Split('/');
+            premio = partes[0];
+            edicion = partes.Length >= 2 ? partes[0] + "/" + partes[1] : null;
+        }
+
+        return new PremioDto(
+            p.Nombre,
+            p.Edicion,
+            p.Categoria,
+            p.Resultado,
+            p.Ganadora,
+            p.Carpeta,
+            Id(p.Carpeta),
+            Id(edicion),
+            Id(premio));
+    }
+}

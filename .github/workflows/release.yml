@@ -1,0 +1,93 @@
+name: Publicar versión
+
+# Se lanza al subir una etiqueta vX.Y.Z (p. ej. git tag v1.0.0 && git push origin v1.0.0).
+# Compila, prueba, crea la release con el .zip y añade la versión a manifest.json (rama main),
+# que es el repositorio de plugins que se da de alta en Jellyfin.
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Versión
+        id: v
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          V="${TAG#v}"
+          case "$V" in
+            *.*.*.*) ;;
+            *) V="$V.0" ;;
+          esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          git checkout "$TAG" -- src tests Directory.Build.props Jellyfin.Plugin.Premios.sln build.yaml
+
+      - name: Compilar y probar
+        run: |
+          dotnet test Jellyfin.Plugin.Premios.sln -c Release -p:Version=${{ steps.v.outputs.version }}
+          dotnet build src/Jellyfin.Plugin.Premios -c Release -p:Version=${{ steps.v.outputs.version }}
+
+      - name: Empaquetar
+        id: zip
+        run: |
+          V=${{ steps.v.outputs.version }}
+          mkdir -p artifacts/pkg
+          cp src/Jellyfin.Plugin.Premios/bin/Release/net10.0/Jellyfin.Plugin.Premios.dll artifacts/pkg/
+          cp logo.png artifacts/pkg/ 2>/dev/null || true
+          ZIP="premios_${V}.zip"
+          (cd artifacts/pkg && zip -X -r "../$ZIP" .)
+          echo "zip=artifacts/$ZIP" >> "$GITHUB_OUTPUT"
+          echo "name=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "md5=$(md5sum "artifacts/$ZIP" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Notas de la versión
+        id: notas
+        run: |
+          NOTAS=$(git tag -l --format='%(contents)' "${{ steps.v.outputs.tag }}" | sed '/^-----BEGIN/,$d')
+          [ -n "$NOTAS" ] || NOTAS="Versión ${{ steps.v.outputs.version }}"
+          printf '%s\n' "$NOTAS" > artifacts/notas.md
+
+      - name: Crear release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.v.outputs.tag }}" "${{ steps.zip.outputs.zip }}" \
+            --title "Premios ${{ steps.v.outputs.version }}" --notes-file artifacts/notas.md --verify-tag
+
+      - name: Actualizar manifest.json
+        env:
+          V: ${{ steps.v.outputs.version }}
+          MD5: ${{ steps.zip.outputs.md5 }}
+          URL: https://github.com/${{ github.repository }}/releases/download/${{ steps.v.outputs.tag }}/${{ steps.zip.outputs.name }}
+        run: |
+          ABI=$(grep -E '^targetAbi:' build.yaml | sed -E 's/.*"(.*)".*/\1/')
+          TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          CHANGELOG=$(cat artifacts/notas.md)
+          jq --arg v "$V" --arg md5 "$MD5" --arg url "$URL" --arg abi "$ABI" --arg ts "$TS" --arg cl "$CHANGELOG" '
+            .[0].versions = ([{version:$v, changelog:$cl, targetAbi:$abi, sourceUrl:$url, checksum:$md5, timestamp:$ts}]
+                             + [.[0].versions[] | select(.version != $v)])' manifest.json > manifest.tmp
+          mv manifest.tmp manifest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "manifest: Premios $V"
+          git push origin HEAD:main
