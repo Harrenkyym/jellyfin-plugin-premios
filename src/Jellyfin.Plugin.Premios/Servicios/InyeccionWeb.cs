@@ -22,6 +22,9 @@ public class InyeccionWeb : IScheduledTask
     /// <summary>Id de nuestra transformación en File Transformation (fijo).</summary>
     public const string IdTransformacion = "100816be-4753-4733-b1fd-a58e05cea917";
 
+    /// <summary>Patrón (expresión regular) del fichero que se transforma.</summary>
+    public const string PatronIndex = @"(^|/)index\.html$";
+
     private const string Marca = "Premios/premios.js";
 
     private readonly ILogger<InyeccionWeb> _log;
@@ -68,7 +71,8 @@ public class InyeccionWeb : IScheduledTask
             + $"<script plugin=\"Premios\" src=\"../{Marca}?v={v}\" defer></script>";
 
         int i = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
-        return i < 0 ? html + etiquetas : html.Insert(i, etiquetas);
+        // Sin </body> no es el index.html de Jellyfin web: se devuelve intacto.
+        return i < 0 ? html : html.Insert(i, etiquetas);
     }
 
     /// <inheritdoc />
@@ -87,7 +91,8 @@ public class InyeccionWeb : IScheduledTask
         var payload = new JObject
         {
             { "id", IdTransformacion },
-            { "fileNamePattern", "index.html" },
+            // Es una expresión regular: anclada para no casar con «session-login-index-html.<hash>.chunk.js».
+            { "fileNamePattern", PatronIndex },
             { "callbackAssembly", typeof(InyeccionWeb).Assembly.FullName },
             { "callbackClass", typeof(InyeccionWeb).FullName },
             { "callbackMethod", nameof(TransformarIndex) },
