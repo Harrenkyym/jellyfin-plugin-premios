@@ -110,7 +110,6 @@
         if (id) {
             n = el('a', clase, texto);
             n.href = enlace(id);
-            n.setAttribute('is', 'emby-linkbutton');
         } else {
             n = el('span', clase, texto);
         }

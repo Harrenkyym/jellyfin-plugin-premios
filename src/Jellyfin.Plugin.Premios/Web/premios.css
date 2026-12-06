@@ -27,7 +27,7 @@
 .premios-fila {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: .4em 1em;
 }
 
@@ -105,13 +105,15 @@ a.premios-chip--ganadora:focus {
     background: rgba(0, 0, 0, .04);
 }
 
-/* Banda diagonal «GANADORA» en la esquina superior izquierda del póster. */
+/* Banda diagonal «GANADORA» en la esquina superior izquierda del póster.
+   Las medidas van en unidades del propio contenedor (cqw) para que el texto quepa en cualquier tamaño de tarjeta. */
 .premios-banda {
     position: absolute;
     top: 0;
     left: 0;
-    width: 46%;
+    width: clamp(70px, 64%, 180px);
     aspect-ratio: 1 / 1;
+    container-type: size;
     overflow: hidden;
     pointer-events: none;
     z-index: 3;
@@ -120,17 +122,19 @@ a.premios-chip--ganadora:focus {
 
 .premios-banda > span {
     position: absolute;
-    top: 24%;
-    left: -32%;
-    width: 130%;
-    transform: rotate(-45deg);
+    top: 35%;
+    left: 35%;
+    width: 200%;
+    transform: translate(-50%, -50%) rotate(-45deg);
     text-align: center;
     background: #d4af37;
     color: #1b1b1b;
+    font-family: inherit;
     font-weight: 700;
-    font-size: clamp(.5rem, 1.1vw, .78rem);
-    letter-spacing: .08em;
-    line-height: 2;
+    font-size: .6rem;
+    font-size: 13cqw;
+    letter-spacing: .06em;
+    line-height: 1.7;
     box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
     white-space: nowrap;
 }
