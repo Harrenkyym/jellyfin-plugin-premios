@@ -25,14 +25,21 @@
 }
 
 .premios-fila {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(10em, 15em) 1fr;
+    align-items: start;
     gap: .4em 1em;
 }
 
+/* Pantallas estrechas (móvil): premio encima de sus categorías. */
+@media (max-width: 40em) {
+    .premios-fila {
+        grid-template-columns: 1fr;
+    }
+}
+
 .premios-edicion {
-    min-width: 9em;
+    padding-top: .3em;
     font-weight: 600;
 }
 
