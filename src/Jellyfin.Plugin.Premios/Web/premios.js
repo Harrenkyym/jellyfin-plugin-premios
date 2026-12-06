@@ -88,10 +88,12 @@
         return p;
     }
 
-    function enlace(id) {
+    // Colección (categoría) → su ficha; carpeta (premio o edición) → su listado, como al navegar la biblioteca.
+    function enlace(id, esCarpeta) {
         var c = cliente();
         var servidor = parametros().get('serverId') || (c && typeof c.serverId === 'function' ? c.serverId() : '');
-        return '#/details?id=' + normId(id) + (servidor ? '&serverId=' + encodeURIComponent(servidor) : '');
+        var ruta = esCarpeta ? '#/list?parentId=' : '#/details?id=';
+        return ruta + normId(id) + (servidor ? '&serverId=' + encodeURIComponent(servidor) : '');
     }
 
     function el(etiqueta, clase, texto) {
@@ -105,11 +107,11 @@
         return n;
     }
 
-    function enlaceOTexto(id, clase, texto) {
+    function enlaceOTexto(id, clase, texto, esCarpeta) {
         var n;
         if (id) {
             n = el('a', clase, texto);
-            n.href = enlace(id);
+            n.href = enlace(id, esCarpeta);
         } else {
             n = el('span', clase, texto);
         }
@@ -155,9 +157,9 @@
         agrupar(datos.Premios).forEach(function (g) {
             var fila = el('div', 'premios-fila');
             var cab = el('div', 'premios-edicion');
-            cab.appendChild(enlaceOTexto(g.premioId, 'premios-nombre', g.nombre));
+            cab.appendChild(enlaceOTexto(g.premioId, 'premios-nombre', g.nombre, true));
             cab.appendChild(document.createTextNode(' '));
-            cab.appendChild(enlaceOTexto(g.edicionId, 'premios-anio', g.edicion));
+            cab.appendChild(enlaceOTexto(g.edicionId, 'premios-anio', g.edicion, true));
             fila.appendChild(cab);
 
             var chips = el('div', 'premios-chips');
