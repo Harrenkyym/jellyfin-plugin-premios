@@ -73,12 +73,12 @@ public sealed class ServicioPremios
             }
             catch (IOException ex)
             {
-                _log.LogWarning(ex, "No se pudo leer {Ruta}", ruta);
+                _log.NfoIlegible(ex, ruta);
                 return Array.Empty<Premio>();
             }
             catch (UnauthorizedAccessException ex)
             {
-                _log.LogWarning(ex, "Sin permiso para leer {Ruta}", ruta);
+                _log.NfoIlegible(ex, ruta);
                 return Array.Empty<Premio>();
             }
 
@@ -106,7 +106,7 @@ public sealed class ServicioPremios
         raiz = raiz?.TrimEnd('/', '\\');
         if (raiz is null)
         {
-            _log.LogWarning("No hay ninguna biblioteca llamada «{Nombre}»: los premios no se podrán enlazar", nombre);
+            _log.SinBiblioteca(nombre);
         }
 
         _raiz = new EstadoRaiz(raiz, nombre, DateTime.UtcNow + VidaRaiz);

@@ -115,6 +115,7 @@ public class PremiosController : ControllerBase
     [HttpGet("Config")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Las acciones de MVC son de instancia.")]
     public ActionResult<RespuestaConfig> GetConfig()
     {
         Configuration.PluginConfiguration c = Plugin.Instance?.Configuration ?? new Configuration.PluginConfiguration();

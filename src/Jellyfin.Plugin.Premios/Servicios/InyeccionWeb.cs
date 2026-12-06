@@ -80,9 +80,7 @@ public class InyeccionWeb : IScheduledTask
         MethodInfo? registrar = ft?.GetType("Jellyfin.Plugin.FileTransformation.PluginInterface")?.GetMethod("RegisterTransformation");
         if (registrar is null)
         {
-            _log.LogWarning(
-                "Premios: no está instalado el plugin File Transformation. La API funciona, pero Jellyfin web no mostrará los premios. "
-                + "Instálalo desde el repositorio https://www.iamparadox.dev/jellyfin/plugins/manifest.json");
+            _log.SinFileTransformation();
             return Task.CompletedTask;
         }
 
@@ -95,7 +93,7 @@ public class InyeccionWeb : IScheduledTask
             { "callbackMethod", nameof(TransformarIndex) },
         };
         registrar.Invoke(null, new object?[] { payload });
-        _log.LogInformation("Premios: script registrado en File Transformation");
+        _log.ScriptRegistrado();
         progress?.Report(100);
         return Task.CompletedTask;
     }
