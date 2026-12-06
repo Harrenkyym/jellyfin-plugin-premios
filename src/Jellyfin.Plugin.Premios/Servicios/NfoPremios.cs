@@ -116,7 +116,7 @@ public static partial class NfoPremios
             return null;
         }
 
-        string[] partes = carpeta.Replace('\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string[] partes = carpeta.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         foreach (string p in partes)
         {
             if (p == "." || p == "..")
@@ -174,6 +174,6 @@ public static partial class NfoPremios
         return s.Trim().Normalize(System.Text.NormalizationForm.FormC);
     }
 
-    [GeneratedRegex("<premios\b[^>]*>.*?</premios>", RegexOptions.Singleline | RegexOptions.CultureInvariant, 2000)]
+    [GeneratedRegex(@"<premios\b[^>]*>.*?</premios>", RegexOptions.Singleline | RegexOptions.CultureInvariant, 2000)]
     private static partial Regex BloqueRegex();
 }
