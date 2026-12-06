@@ -54,7 +54,7 @@ Todo se puede desactivar o retitular en **Panel de control → Plugins → Premi
 ## API
 
 Todas las rutas de datos exigen el token de Jellyfin del usuario (`Authorization: MediaBrowser Token="…"`) y solo
-devuelven lo que ese usuario puede ver. Los ids van como los de Jellyfin (32 caracteres hexadecimales, sin guiones). Los campos van en PascalCase, como en el resto de la API de Jellyfin, y los nulos se omiten.
+devuelven lo que ese usuario puede ver. Con una clave de API del servidor (Panel de control → Claves de API) se ve todo. Los ids van como los de Jellyfin (32 caracteres hexadecimales, sin guiones). Los campos van en PascalCase, como en el resto de la API de Jellyfin, y los nulos se omiten.
 
 ### `GET /Premios/Items/{itemId}`
 
