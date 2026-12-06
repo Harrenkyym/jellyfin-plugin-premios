@@ -7,6 +7,15 @@
     "owner": "Harrenkyym",
     "category": "Metadata",
     "imageUrl": "https://raw.githubusercontent.com/Harrenkyym/jellyfin-plugin-premios/main/logo.png",
-    "versions": []
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "Primera versión: bloque «Premios y nominaciones» en la ficha, enlaces a colección/edición/premio, banda GANADORA en la colección de su categoría, API para otros clientes.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Harrenkyym/jellyfin-plugin-premios/releases/download/v1.0.0/premios_1.0.0.0.zip",
+        "checksum": "78685b4d0c1ee143819d3d626111e9bc",
+        "timestamp": "2026-12-06T12:22:44Z"
+      }
+    ]
   }
 ]
