@@ -123,10 +123,10 @@
         var grupos = [];
         var porClave = new Map();
         premios.forEach(function (p) {
-            var clave = p.nombre + '\u0000' + p.edicion;
+            var clave = p.Nombre + '\u0000' + p.Edicion;
             var g = porClave.get(clave);
             if (!g) {
-                g = { nombre: p.nombre, edicion: p.edicion, edicionId: p.edicionId, premioId: p.premioId, items: [] };
+                g = { nombre: p.Nombre, edicion: p.Edicion, edicionId: p.EdicionId, premioId: p.PremioId, items: [] };
                 porClave.set(clave, g);
                 grupos.push(g);
             }
@@ -134,7 +134,7 @@
         });
         grupos.forEach(function (g) {
             g.items.sort(function (a, b) {
-                return (b.ganadora ? 1 : 0) - (a.ganadora ? 1 : 0);
+                return (b.Ganadora ? 1 : 0) - (a.Ganadora ? 1 : 0);
             });
         });
         return grupos;
@@ -144,16 +144,16 @@
         var seccion = el('div', 'verticalSection detailVerticalSection premios-seccion');
         seccion.setAttribute('data-premios-item', id);
 
-        var ganadas = datos.premios.filter(function (p) { return p.ganadora; }).length;
-        var titulo = el('h2', 'sectionTitle sectionTitle-cards padded-right premios-titulo', config.tituloBloque);
+        var ganadas = datos.Premios.filter(function (p) { return p.Ganadora; }).length;
+        var titulo = el('h2', 'sectionTitle sectionTitle-cards padded-right premios-titulo', config.TituloBloque);
         var resumen = el('span', 'premios-resumen',
             ganadas + (ganadas === 1 ? ' premio' : ' premios') + ' · '
-            + (datos.premios.length - ganadas) + (datos.premios.length - ganadas === 1 ? ' nominación' : ' nominaciones'));
+            + (datos.Premios.length - ganadas) + (datos.Premios.length - ganadas === 1 ? ' nominación' : ' nominaciones'));
         titulo.appendChild(resumen);
         seccion.appendChild(titulo);
 
         var lista = el('div', 'premios-lista');
-        agrupar(datos.premios).forEach(function (g) {
+        agrupar(datos.Premios).forEach(function (g) {
             var fila = el('div', 'premios-fila');
             var cab = el('div', 'premios-edicion');
             cab.appendChild(enlaceOTexto(g.premioId, 'premios-nombre', g.nombre));
@@ -163,12 +163,12 @@
 
             var chips = el('div', 'premios-chips');
             g.items.forEach(function (p) {
-                var chip = enlaceOTexto(p.coleccionId, 'premios-chip ' + (p.ganadora ? 'premios-chip--ganadora' : 'premios-chip--nominada'));
-                chip.title = (p.ganadora ? 'Ganadora' : 'Nominada') + ' · ' + p.nombre + ' ' + p.edicion + ' · ' + p.categoria;
-                var icono = el('span', 'material-icons premios-icono', p.ganadora ? 'emoji_events' : 'star_outline');
+                var chip = enlaceOTexto(p.ColeccionId, 'premios-chip ' + (p.Ganadora ? 'premios-chip--ganadora' : 'premios-chip--nominada'));
+                chip.title = (p.Ganadora ? 'Ganadora' : 'Nominada') + ' · ' + p.Nombre + ' ' + p.Edicion + ' · ' + p.Categoria;
+                var icono = el('span', 'material-icons premios-icono', p.Ganadora ? 'emoji_events' : 'star_outline');
                 icono.setAttribute('aria-hidden', 'true');
                 chip.appendChild(icono);
-                chip.appendChild(el('span', 'premios-categoria', p.categoria));
+                chip.appendChild(el('span', 'premios-categoria', p.Categoria));
                 chips.appendChild(chip);
             });
             fila.appendChild(chips);
@@ -204,8 +204,8 @@
                     return;
                 }
                 var banda = el('div', 'premios-banda');
-                banda.setAttribute('aria-label', config.textoBanda);
-                banda.appendChild(el('span', null, config.textoBanda));
+                banda.setAttribute('aria-label', config.TextoBanda);
+                banda.appendChild(el('span', null, config.TextoBanda));
                 destino.appendChild(banda);
             });
         });
@@ -271,12 +271,12 @@
             if (miTurno !== turno || !pagina || idDeRuta() !== id) {
                 return;
             }
-            if (config.mostrarBloqueFicha && datos.premios && datos.premios.length
+            if (config.MostrarBloqueFicha && datos.Premios && datos.Premios.length
                 && !pagina.querySelector('.premios-seccion[data-premios-item="' + id + '"]')) {
                 pintarBloque(pagina, id, datos);
             }
-            if (config.mostrarBanda && datos.esCategoria && datos.ganadoras && datos.ganadoras.length) {
-                vigilarBandas(pagina, new Set(datos.ganadoras.map(normId)));
+            if (config.MostrarBanda && datos.EsCategoria && datos.Ganadoras && datos.Ganadoras.length) {
+                vigilarBandas(pagina, new Set(datos.Ganadoras.map(normId)));
             }
         }).catch(function (e) {
             if (window.console) {

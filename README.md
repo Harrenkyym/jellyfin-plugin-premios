@@ -54,34 +54,34 @@ Todo se puede desactivar o retitular en **Panel de control → Plugins → Premi
 ## API
 
 Todas las rutas de datos exigen el token de Jellyfin del usuario (`Authorization: MediaBrowser Token="…"`) y solo
-devuelven lo que ese usuario puede ver. Los ids van en formato GUID.
+devuelven lo que ese usuario puede ver. Los ids van como los de Jellyfin (32 caracteres hexadecimales, sin guiones). Los campos van en PascalCase, como en el resto de la API de Jellyfin, y los nulos se omiten.
 
 ### `GET /Premios/Items/{itemId}`
 
 ```json
 {
-  "itemId": "…",
-  "premios": [
-    { "nombre": "Óscar", "edicion": "2024", "categoria": "Mejor película", "resultado": "ganadora",
-      "ganadora": true, "carpeta": "Óscar/Óscar 2024/Mejor película",
-      "coleccionId": "…", "edicionId": "…", "premioId": "…" }
+  "ItemId": "…",
+  "Premios": [
+    { "Nombre": "Óscar", "Edicion": "2024", "Categoria": "Mejor película", "Resultado": "ganadora",
+      "Ganadora": true, "Carpeta": "Óscar/Óscar 2024/Mejor película",
+      "ColeccionId": "…", "EdicionId": "…", "PremioId": "…" }
   ],
-  "esCategoria": false,
-  "carpeta": null,
-  "ganadoras": []
+  "EsCategoria": false,
+  "Carpeta": null,
+  "Ganadoras": []
 }
 ```
 
-Si `itemId` es una colección de categoría de la biblioteca de premios, `esCategoria` es `true` y `ganadoras` trae
+Si `itemId` es una colección de categoría de la biblioteca de premios, `EsCategoria` es `true` y `Ganadoras` trae
 los ids de sus ganadoras.
 
 ### `GET /Premios/Colecciones/{coleccionId}/Ganadoras`
 
-`{ "coleccionId": "…", "carpeta": "Óscar/Óscar 2024/Mejor película", "ganadoras": ["…"] }`
+`{ "ColeccionId": "…", "Carpeta": "Óscar/Óscar 2024/Mejor película", "Ganadoras": ["…"] }`
 
 ### `GET /Premios/Config`
 
-Opciones de presentación (`mostrarBloqueFicha`, `tituloBloque`, `mostrarBanda`, `textoBanda`, `version`) para que
+Opciones de presentación (`MostrarBloqueFicha`, `TituloBloque`, `MostrarBanda`, `TextoBanda`, `Version`) para que
 otros clientes se comporten igual que la web.
 
 ## Desarrollo
