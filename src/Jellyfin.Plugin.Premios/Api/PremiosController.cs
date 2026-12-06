@@ -27,6 +27,8 @@ public class PremiosController : ControllerBase
 {
     private const string ClaimUsuario = "Jellyfin-UserId";
 
+    private const string ClaimClaveApi = "Jellyfin-IsApiKey";
+
     private readonly ILibraryManager _biblioteca;
     private readonly IUserManager _usuarios;
     private readonly ServicioPremios _premios;
@@ -159,8 +161,14 @@ public class PremiosController : ControllerBase
 
     private Func<BaseItem, bool>? Visibilidad()
     {
+        // Clave de API del servidor (Panel → Claves de API): acceso de administrador, sin usuario.
+        if (string.Equals(User.FindFirstValue(ClaimClaveApi), "true", StringComparison.OrdinalIgnoreCase))
+        {
+            return _ => true;
+        }
+
         string? id = User.FindFirstValue(ClaimUsuario);
-        if (!Guid.TryParse(id, out Guid uid))
+        if (!Guid.TryParse(id, out Guid uid) || uid == Guid.Empty)
         {
             return null;
         }

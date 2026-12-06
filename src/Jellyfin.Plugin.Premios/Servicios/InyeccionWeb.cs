@@ -22,8 +22,12 @@ public class InyeccionWeb : IScheduledTask
     /// <summary>Id de nuestra transformación en File Transformation (fijo).</summary>
     public const string IdTransformacion = "100816be-4753-4733-b1fd-a58e05cea917";
 
-    /// <summary>Patrón (expresión regular) del fichero que se transforma.</summary>
-    public const string PatronIndex = @"(^|/)index\.html$";
+    /// <summary>
+    /// Clave del fichero que se transforma. Es la misma que usan Plugin Pages, Home Screen Sections, etc.:
+    /// File Transformation agrupa por clave exacta y, si existe «index.html», ignora las demás claves (regex).
+    /// Como regex también casa con algunos chunks; <see cref="TransformarIndex"/> los devuelve intactos.
+    /// </summary>
+    public const string PatronIndex = "index.html";
 
     private const string Marca = "Premios/premios.js";
 
@@ -91,7 +95,6 @@ public class InyeccionWeb : IScheduledTask
         var payload = new JObject
         {
             { "id", IdTransformacion },
-            // Es una expresión regular: anclada para no casar con «session-login-index-html.<hash>.chunk.js».
             { "fileNamePattern", PatronIndex },
             { "callbackAssembly", typeof(InyeccionWeb).Assembly.FullName },
             { "callbackClass", typeof(InyeccionWeb).FullName },

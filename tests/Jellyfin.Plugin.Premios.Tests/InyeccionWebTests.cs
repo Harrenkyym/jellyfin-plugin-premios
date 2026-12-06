@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Jellyfin.Plugin.Premios.Modelo;
 using Jellyfin.Plugin.Premios.Servicios;
 using Xunit;
@@ -7,15 +6,33 @@ namespace Jellyfin.Plugin.Premios.Tests;
 
 public class InyeccionWebTests
 {
-    [Theory]
-    [InlineData("index.html", true)]
-    [InlineData("/web/index.html", true)]
-    [InlineData("session-login-index-html.748f2ea433c30fd200a8.chunk.js", false)]
-    [InlineData("itemDetails-index-html.fc20dbd21fff214b6611.chunk.js", false)]
-    [InlineData("index.html.js", false)]
-    public void El_patron_solo_casa_con_index_html(string fichero, bool casa)
+    [Fact]
+    public void Usa_la_clave_comun_index_html()
     {
-        Assert.Equal(casa, Regex.IsMatch(fichero, InyeccionWeb.PatronIndex));
+        // File Transformation busca primero la clave exacta: con otra clave (p. ej. una regex)
+        // nuestra transformación se ignora en cuanto otro plugin registra «index.html».
+        Assert.Equal("index.html", InyeccionWeb.PatronIndex);
+    }
+
+    [Fact]
+    public void No_toca_los_chunks_que_tambien_casan_con_la_clave()
+    {
+        // Como regex, «index.html» casa también con «session-login-index-html.<hash>.chunk.js».
+        Assert.Matches(InyeccionWeb.PatronIndex, "session-login-index-html.748f2ea433c30fd200a8.chunk.js");
+        const string chunk = "\"use strict\";(self.webpackChunk=self.webpackChunk||[]).push([[7],{1:e=>{e.exports=\"<div></div>\"}}]);";
+
+        Assert.Equal(chunk, InyeccionWeb.TransformarIndex(new PayloadParche { Contents = chunk }));
+    }
+
+    [Fact]
+    public void Convive_con_otros_plugins_en_la_misma_cadena()
+    {
+        const string html = "<html><body><div id=\"reactRoot\"></div><script plugin=\"PluginPages\" src=\"/PluginPages/inject.js\" defer></script></body></html>";
+
+        string r = InyeccionWeb.TransformarIndex(new PayloadParche { Contents = html });
+
+        Assert.Contains("plugin=\"PluginPages\"", r, System.StringComparison.Ordinal);
+        Assert.Contains("plugin=\"Premios\"", r, System.StringComparison.Ordinal);
     }
 
     [Fact]
