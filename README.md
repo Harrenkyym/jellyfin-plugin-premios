@@ -42,9 +42,12 @@ no rompe nada: se intenta leer solo el bloque `<premios>`.
 
 ## Qué se ve en Jellyfin web
 
-- **Ficha** de película o serie: bloque propio *Premios y nominaciones*, agrupado por premio y edición. Cada
-  categoría es un botón que lleva a su colección; el premio y el año llevan a sus carpetas. Las ganadas van en
-  dorado con un trofeo.
+- **Ficha** de película o serie: bloque propio *Premios y nominaciones* después del reparto, una línea por
+  premio y edición, al estilo de FilmAffinity (`1961  Óscar: 5 premios: Mejor película, Mejor dirección… 10
+  nominaciones`). Se nombran los premios ganados y de las nominaciones solo se da el número (total de
+  candidaturas). El nombre del premio lleva a la carpeta de esa edición y cada categoría ganada, a su
+  colección. Primero los grandes premios (Óscar, Globos de Oro, BAFTA, César, Goya…); con más de seis líneas,
+  el resto queda tras «Ver todos».
 - **Colección de una categoría** (dentro de la biblioteca de premios): la ganadora lleva una banda diagonal
   «GANADORA» en la esquina del póster. No aparece en ningún otro sitio (otras bibliotecas, Inicio, búsquedas,
   ni en el póster de la propia colección).

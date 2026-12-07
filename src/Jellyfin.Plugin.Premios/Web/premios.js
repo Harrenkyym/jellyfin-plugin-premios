@@ -1,7 +1,8 @@
 /*
  * Plugin «Premios» para Jellyfin web.
- * - Ficha de película/serie: bloque propio «Premios y nominaciones»; cada premio enlaza a su colección
- *   (categoría) y a su carpeta (edición) de la biblioteca Premios.
+ * - Ficha de película/serie: bloque propio «Premios y nominaciones» después del reparto, una línea por
+ *   premio y edición (estilo FilmAffinity): premios ganados por nombre y nominaciones como número.
+ *   La línea enlaza a la edición en la biblioteca Premios; cada categoría ganada, a su colección.
  * - Colección de categoría de la biblioteca Premios: banda «GANADORA» en el póster de la ganadora.
  *   Solo ahí: ni en otras bibliotecas, ni en Inicio, ni en búsquedas, ni en el póster de la colección.
  * Sin dependencias. Si la API del plugin falla, la página queda exactamente como sin el plugin.
@@ -120,25 +121,78 @@
 
     /* ---------- Ficha: bloque de premios ---------- */
 
+    // Orden de los premios en la ficha, como en FilmAffinity: los grandes primero; el resto, en el orden del .nfo.
+    var ORDEN = ['Óscar', 'Globos de Oro', 'BAFTA', 'César', 'Goya', 'Premios del Cine Europeo',
+        'Festival de Cannes', 'Festival de Venecia', 'Berlinale', 'Festival de San Sebastián'];
+    var LINEAS_VISIBLES = 6;
+
+    function rango(nombre) {
+        var i = ORDEN.indexOf(nombre);
+        return i < 0 ? ORDEN.length : i;
+    }
+
+    // Una entrada por premio y edición: { nombre, edicion, enlace, ganadas: [...], total }.
     function agrupar(premios) {
         var grupos = [];
         var porClave = new Map();
-        premios.forEach(function (p) {
+        premios.forEach(function (p, i) {
             var clave = p.Nombre + '\u0000' + p.Edicion;
             var g = porClave.get(clave);
             if (!g) {
-                g = { nombre: p.Nombre, edicion: p.Edicion, edicionId: p.EdicionId, premioId: p.PremioId, items: [] };
+                g = { nombre: p.Nombre, edicion: p.Edicion, enlace: p.EdicionId || p.PremioId || null,
+                    ganadas: [], nominadas: [], pos: i };
                 porClave.set(clave, g);
                 grupos.push(g);
             }
-            g.items.push(p);
+            (p.Ganadora ? g.ganadas : g.nominadas).push(p);
         });
-        grupos.forEach(function (g) {
-            g.items.sort(function (a, b) {
-                return (b.Ganadora ? 1 : 0) - (a.Ganadora ? 1 : 0);
-            });
+        grupos.sort(function (a, b) {
+            return (rango(a.nombre) - rango(b.nombre))
+                || (a.nombre === b.nombre ? String(a.edicion).localeCompare(String(b.edicion)) : 0)
+                || (a.pos - b.pos);
         });
         return grupos;
+    }
+
+    function plural(n, uno, varios) {
+        return n + ' ' + (n === 1 ? uno : varios);
+    }
+
+    // «1961  Óscar: 5 premios: Mejor película, Mejor dirección… 10 nominaciones»
+    // La línea lleva a la edición del premio; cada categoría ganada, a su colección.
+    function pintarLinea(g) {
+        var fila = el('div', 'premios-linea' + (g.ganadas.length ? ' premios-linea--ganadora' : ''));
+        fila.appendChild(el('span', 'premios-anio', g.edicion));
+
+        var cuerpo = el('span', 'premios-texto');
+        cuerpo.appendChild(enlaceOTexto(g.enlace, 'premios-nombre', g.nombre, true));
+        var total = g.ganadas.length + g.nominadas.length;
+
+        if (g.ganadas.length) {
+            cuerpo.appendChild(document.createTextNode(
+                g.ganadas.length > 1 ? ': ' + plural(g.ganadas.length, 'premio', 'premios') + ': ' : ': '));
+            g.ganadas.forEach(function (p, i) {
+                if (i) {
+                    cuerpo.appendChild(document.createTextNode(', '));
+                }
+                cuerpo.appendChild(enlaceOTexto(p.ColeccionId, 'premios-categoria', p.Categoria, false));
+            });
+            if (total > g.ganadas.length) {
+                cuerpo.appendChild(document.createTextNode('. '));
+                cuerpo.appendChild(el('span', 'premios-nominaciones', plural(total, 'nominación', 'nominaciones')));
+            }
+        } else if (total === 1) {
+            cuerpo.appendChild(document.createTextNode(': nominada a '));
+            cuerpo.appendChild(enlaceOTexto(g.nominadas[0].ColeccionId, 'premios-categoria', g.nominadas[0].Categoria, false));
+        } else {
+            cuerpo.appendChild(document.createTextNode(': '));
+            cuerpo.appendChild(el('span', 'premios-nominaciones', plural(total, 'nominación', 'nominaciones')));
+        }
+        cuerpo.title = g.ganadas.concat(g.nominadas).map(function (p) {
+            return (p.Ganadora ? '🏆 ' : '· ') + p.Categoria;
+        }).join('\n');
+        fila.appendChild(cuerpo);
+        return fila;
     }
 
     function pintarBloque(pagina, id, datos) {
@@ -147,45 +201,44 @@
 
         var ganadas = datos.Premios.filter(function (p) { return p.Ganadora; }).length;
         var titulo = el('h2', 'sectionTitle sectionTitle-cards padded-right premios-titulo', config.TituloBloque);
-        var resumen = el('span', 'premios-resumen',
-            ganadas + (ganadas === 1 ? ' premio' : ' premios') + ' · '
-            + (datos.Premios.length - ganadas) + (datos.Premios.length - ganadas === 1 ? ' nominación' : ' nominaciones'));
-        titulo.appendChild(resumen);
+        titulo.appendChild(el('span', 'premios-resumen',
+            plural(ganadas, 'premio', 'premios') + ' · ' + plural(datos.Premios.length, 'nominación', 'nominaciones')));
         seccion.appendChild(titulo);
 
-        var lista = el('div', 'premios-lista');
-        agrupar(datos.Premios).forEach(function (g) {
-            var fila = el('div', 'premios-fila');
-            var cab = el('div', 'premios-edicion');
-            cab.appendChild(enlaceOTexto(g.premioId, 'premios-nombre', g.nombre, true));
-            cab.appendChild(document.createTextNode(' '));
-            cab.appendChild(enlaceOTexto(g.edicionId, 'premios-anio', g.edicion, true));
-            fila.appendChild(cab);
-
-            var chips = el('div', 'premios-chips');
-            g.items.forEach(function (p) {
-                var chip = enlaceOTexto(p.ColeccionId, 'premios-chip ' + (p.Ganadora ? 'premios-chip--ganadora' : 'premios-chip--nominada'));
-                chip.title = (p.Ganadora ? 'Ganadora' : 'Nominada') + ' · ' + p.Nombre + ' ' + p.Edicion + ' · ' + p.Categoria;
-                var icono = el('span', 'material-icons premios-icono', p.Ganadora ? 'emoji_events' : 'star_outline');
-                icono.setAttribute('aria-hidden', 'true');
-                chip.appendChild(icono);
-                chip.appendChild(el('span', 'premios-categoria', p.Categoria));
-                chips.appendChild(chip);
-            });
-            fila.appendChild(chips);
-            lista.appendChild(fila);
+        var lista = el('div', 'premios-lista padded-right');
+        var grupos = agrupar(datos.Premios);
+        grupos.forEach(function (g, i) {
+            var linea = pintarLinea(g);
+            if (i >= LINEAS_VISIBLES) {
+                linea.classList.add('premios-oculta');
+            }
+            lista.appendChild(linea);
         });
         seccion.appendChild(lista);
 
-        var ancla = pagina.querySelector('.itemDetailsGroup');
-        if (ancla && ancla.parentNode) {
-            ancla.parentNode.insertBefore(seccion, ancla.nextSibling);
+        if (grupos.length > LINEAS_VISIBLES) {
+            var mas = el('button', 'premios-mas', 'Ver todos (' + grupos.length + ')');
+            mas.type = 'button';
+            mas.addEventListener('click', function () {
+                lista.querySelectorAll('.premios-oculta').forEach(function (n) { n.classList.remove('premios-oculta'); });
+                mas.remove();
+            });
+            seccion.appendChild(mas);
+        }
+
+        // Después del reparto; si la ficha no tiene reparto, antes de colecciones/recomendaciones.
+        var reparto = pagina.querySelector('#castCollapsible');
+        var siguiente = pagina.querySelector('#collectionsCollapsible, #similarCollapsible');
+        if (reparto && reparto.parentNode) {
+            reparto.parentNode.insertBefore(seccion, reparto.nextSibling);
+        } else if (siguiente && siguiente.parentNode) {
+            siguiente.parentNode.insertBefore(seccion, siguiente);
         } else {
             var sec = pagina.querySelector('.detailPageSecondaryContainer');
             if (!sec) {
                 return false;
             }
-            sec.insertBefore(seccion, sec.firstChild);
+            sec.appendChild(seccion);
         }
         return true;
     }
