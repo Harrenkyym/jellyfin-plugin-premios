@@ -182,9 +182,14 @@
 
     // «1961  Óscar: 5 premios: Mejor película, Mejor dirección… 10 nominaciones»
     // La línea lleva a la edición del premio; cada categoría ganada, a su colección.
+    // «Lista: Mejores películas de la historia» → «Mejores películas de la historia» (ya se sabe que es una lista).
+    function sinLista(cat) {
+        return String(cat).replace(/^s*Lista:s*/i, '');
+    }
+
     // Categoría (con enlace) y, si es de una persona, la obra entre paréntesis (con enlace a su ficha).
     function etiqueta(cuerpo, p) {
-        cuerpo.appendChild(enlaceOTexto(hrefCategoria(p), 'premios-categoria', p.Categoria));
+        cuerpo.appendChild(enlaceOTexto(hrefCategoria(p), 'premios-categoria', sinLista(p.Categoria)));
         if (p.Interpretes && p.Interpretes.length) {
             cuerpo.appendChild(document.createTextNode(' (' + p.Interpretes.join(', ') + ')'));
         }
@@ -350,7 +355,7 @@
     var filtros = new Map();
 
     function corto(cat) {
-        var s = String(cat).replace(/^Mejor(es)?\s+/i, '');
+        var s = sinLista(cat).replace(/^Mejor(es)?\s+/i, '');
         return s.charAt(0).toUpperCase() + s.slice(1);
     }
 
