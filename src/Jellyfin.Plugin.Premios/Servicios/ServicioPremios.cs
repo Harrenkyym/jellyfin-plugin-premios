@@ -152,8 +152,32 @@ public sealed class ServicioPremios
         return NfoPremios.NormalizarCarpeta(p[(r.Length + 1)..]);
     }
 
+    /// <summary>Indica si una ruta relativa de la biblioteca Premios es una edición («Óscar/Óscar 2025»).</summary>
+    /// <param name="carpeta">Ruta relativa normalizada.</param>
+    /// <returns>true si tiene exactamente dos niveles (premio y edición).</returns>
+    public static bool EsEdicion(string? carpeta) => carpeta is not null && carpeta.Split('/').Length == 2;
+
+    /// <summary>Indica si un premio del .nfo pertenece a la colección de esa ruta (su categoría o su edición).</summary>
+    /// <param name="premio">Premio del .nfo.</param>
+    /// <param name="carpeta">Ruta relativa de la colección.</param>
+    /// <returns>true si le corresponde.</returns>
+    public static bool Corresponde(Premio premio, string carpeta)
+    {
+        ArgumentNullException.ThrowIfNull(premio);
+        ArgumentNullException.ThrowIfNull(carpeta);
+        if (premio.Carpeta is null)
+        {
+            return false;
+        }
+
+        return EsEdicion(carpeta)
+            ? premio.Carpeta.StartsWith(carpeta + "/", StringComparison.Ordinal)
+            : string.Equals(premio.Carpeta, carpeta, StringComparison.Ordinal);
+    }
+
     /// <summary>
-    /// Elementos de una colección de categoría que la ganaron (según su propio .nfo).
+    /// Elementos de una colección de la biblioteca Premios que ganaron algo en ella (según su propio .nfo):
+    /// la categoría, si es una colección de categoría, o cualquier categoría, si es la de una edición.
     /// </summary>
     /// <param name="coleccion">Colección de la biblioteca Premios.</param>
     /// <param name="visible">Filtro de visibilidad para el usuario.</param>
@@ -169,8 +193,30 @@ public sealed class ServicioPremios
         }
 
         return coleccion.GetLinkedChildren()
-            .Where(i => PremiosDe(i).Any(p => p.Ganadora && string.Equals(p.Carpeta, carpeta, StringComparison.Ordinal)))
+            .Where(i => PremiosDe(i).Any(p => p.Ganadora && Corresponde(p, carpeta)))
             .Where(visible)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Candidaturas de cada elemento de la colección de una edición: qué categorías ganó y a cuáles estuvo nominado.
+    /// </summary>
+    /// <param name="coleccion">Colección de la edición.</param>
+    /// <param name="visible">Filtro de visibilidad para el usuario.</param>
+    /// <returns>Elementos con sus premios de esa edición, en el orden de la colección; vacío si no es una edición.</returns>
+    public IReadOnlyList<CandidaturasDe> Candidaturas(BoxSet coleccion, Func<BaseItem, bool> visible)
+    {
+        ArgumentNullException.ThrowIfNull(coleccion);
+        ArgumentNullException.ThrowIfNull(visible);
+        string? carpeta = CarpetaRelativa(coleccion);
+        if (carpeta is null || !EsEdicion(carpeta))
+        {
+            return Array.Empty<CandidaturasDe>();
+        }
+
+        return coleccion.GetLinkedChildren()
+            .Where(visible)
+            .Select(i => new CandidaturasDe(i, PremiosDe(i).Where(p => Corresponde(p, carpeta)).ToList()))
             .ToList();
     }
 

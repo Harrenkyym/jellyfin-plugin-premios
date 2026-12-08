@@ -3,7 +3,10 @@
  * - Ficha de película/serie: bloque propio «Premios y nominaciones» después del reparto, una línea por
  *   premio y edición (estilo FilmAffinity): premios ganados por nombre y nominaciones como número.
  *   La línea enlaza a la edición en la biblioteca Premios; cada categoría ganada, a su colección.
- * - Colección de categoría de la biblioteca Premios: banda «GANADORA» en el póster de la ganadora.
+ * - Colección de una edición de la biblioteca Premios («Óscar 2025»): barra para filtrar por categoría,
+ *   banda «GANADORA» en las que ganaron algo (o la categoría elegida) y, bajo cada póster, sus categorías.
+ *   Desde la ficha, una categoría ganada abre la edición ya filtrada (?premiosCategoria=).
+ * - Colección de categoría de la biblioteca Premios (formato antiguo): banda «GANADORA» en el póster de la ganadora.
  *   Solo ahí: ni en otras bibliotecas, ni en Inicio, ni en búsquedas, ni en el póster de la colección.
  * Sin dependencias. Si la API del plugin falla, la página queda exactamente como sin el plugin.
  */
@@ -108,11 +111,30 @@
         return n;
     }
 
-    function enlaceOTexto(id, clase, texto, esCarpeta) {
+    // Destino de una categoría: su colección; si ya no existe y la edición es una colección, la edición filtrada.
+    function hrefCategoria(p) {
+        if (p.ColeccionId) {
+            return enlace(p.ColeccionId, false);
+        }
+        if (p.EdicionId && p.EdicionEsColeccion) {
+            return enlace(p.EdicionId, false) + '&premiosCategoria=' + encodeURIComponent(p.Categoria);
+        }
+        return null;
+    }
+
+    // Destino de la línea de un premio y edición: la edición (colección o carpeta) o, si no hay, el premio.
+    function hrefEdicion(p) {
+        if (p.EdicionId) {
+            return enlace(p.EdicionId, !p.EdicionEsColeccion);
+        }
+        return p.PremioId ? enlace(p.PremioId, true) : null;
+    }
+
+    function enlaceOTexto(href, clase, texto) {
         var n;
-        if (id) {
+        if (href) {
             n = el('a', clase, texto);
-            n.href = enlace(id, esCarpeta);
+            n.href = href;
         } else {
             n = el('span', clase, texto);
         }
@@ -139,7 +161,7 @@
             var clave = p.Nombre + '\u0000' + p.Edicion;
             var g = porClave.get(clave);
             if (!g) {
-                g = { nombre: p.Nombre, edicion: p.Edicion, enlace: p.EdicionId || p.PremioId || null,
+                g = { nombre: p.Nombre, edicion: p.Edicion, enlace: hrefEdicion(p),
                     ganadas: [], nominadas: [], pos: i };
                 porClave.set(clave, g);
                 grupos.push(g);
@@ -165,7 +187,7 @@
         fila.appendChild(el('span', 'premios-anio', g.edicion));
 
         var cuerpo = el('span', 'premios-texto');
-        cuerpo.appendChild(enlaceOTexto(g.enlace, 'premios-nombre', g.nombre, true));
+        cuerpo.appendChild(enlaceOTexto(g.enlace, 'premios-nombre', g.nombre));
         var total = g.ganadas.length + g.nominadas.length;
 
         if (g.ganadas.length) {
@@ -175,7 +197,7 @@
                 if (i) {
                     cuerpo.appendChild(document.createTextNode(', '));
                 }
-                cuerpo.appendChild(enlaceOTexto(p.ColeccionId, 'premios-categoria', p.Categoria, false));
+                cuerpo.appendChild(enlaceOTexto(hrefCategoria(p), 'premios-categoria', p.Categoria));
             });
             if (total > g.ganadas.length) {
                 cuerpo.appendChild(document.createTextNode('. '));
@@ -183,7 +205,7 @@
             }
         } else if (total === 1) {
             cuerpo.appendChild(document.createTextNode(': nominada a '));
-            cuerpo.appendChild(enlaceOTexto(g.nominadas[0].ColeccionId, 'premios-categoria', g.nominadas[0].Categoria, false));
+            cuerpo.appendChild(enlaceOTexto(hrefCategoria(g.nominadas[0]), 'premios-categoria', g.nominadas[0].Categoria));
         } else {
             cuerpo.appendChild(document.createTextNode(': '));
             cuerpo.appendChild(el('span', 'premios-nominaciones', plural(total, 'nominación', 'nominaciones')));
@@ -281,6 +303,225 @@
         observador.observe(pagina, { childList: true, subtree: true });
     }
 
+    /* ---------- Colección de una edición: cinta, categorías bajo cada póster y barra de filtro ---------- */
+
+    // Filtro elegido en cada edición durante la sesión (para no perderlo al volver atrás).
+    var filtros = new Map();
+
+    function corto(cat) {
+        var s = String(cat).replace(/^Mejor(es)?\s+/i, '');
+        return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+
+    function ponerBanda(card, poner) {
+        var destino = card.querySelector('.cardScalable') || card.querySelector('.cardImageContainer');
+        if (!destino) {
+            return;
+        }
+        var banda = destino.querySelector('.premios-banda');
+        if (poner && !banda) {
+            banda = el('div', 'premios-banda');
+            banda.setAttribute('aria-label', config.TextoBanda);
+            banda.appendChild(el('span', null, config.TextoBanda));
+            destino.appendChild(banda);
+        } else if (!poner && banda) {
+            banda.remove();
+        }
+    }
+
+    function ganoEn(info, cat) {
+        return !!info && info.Categorias.some(function (c) { return c.Ganadora && c.Categoria === cat; });
+    }
+
+    function tieneCat(info, cat) {
+        return !!info && info.Categorias.some(function (c) { return c.Categoria === cat; });
+    }
+
+    function pintarCategorias(card, info, cat) {
+        var clave = (cat || '') + '\u0000' + (info ? info.Categorias.length : 0);
+        var lista = card.querySelector('.premios-cats');
+        if (lista && lista.getAttribute('data-clave') === clave) {
+            return;
+        }
+        if (lista) {
+            lista.remove();
+        }
+        if (!info || !info.Categorias.length) {
+            return;
+        }
+        var caja = card.querySelector('.cardBox') || card;
+        lista = el('div', 'premios-cats');
+        lista.setAttribute('data-clave', clave);
+        info.Categorias.forEach(function (c, i) {
+            var n = el('span', 'premios-cat ' + (c.Ganadora ? 'premios-cat--ganada' : 'premios-cat--nominada')
+                + (c.Categoria === cat ? ' premios-cat--sel' : ''), (c.Ganadora ? '★ ' : '') + corto(c.Categoria));
+            n.title = c.Categoria + (c.Ganadora ? ': ganadora' : ': nominada');
+            lista.appendChild(n);
+            if (i < info.Categorias.length - 1) {
+                lista.appendChild(document.createTextNode(' · '));
+            }
+        });
+        caja.appendChild(lista);
+    }
+
+    function pintarBarra(pagina, ed) {
+        var cont = pagina.querySelector(CONTENEDORES_HIJOS);
+        if (!cont || !cont.parentNode) {
+            return false;
+        }
+        var cuenta = new Map();
+        ed.datos.Elementos.forEach(function (e) {
+            e.Categorias.forEach(function (c) {
+                cuenta.set(c.Categoria, (cuenta.get(c.Categoria) || 0) + 1);
+            });
+        });
+
+        var barra = el('div', 'premios-barra padded-left padded-right');
+        barra.setAttribute('data-premios-item', ed.id);
+        var fila = el('div', 'premios-chips');
+        fila.setAttribute('role', 'toolbar');
+        fila.setAttribute('aria-label', 'Filtrar por categoría');
+        [null].concat(ed.datos.Categorias).forEach(function (cat) {
+            var b = el('button', 'premios-chip', cat ? corto(cat) : 'Todas');
+            b.type = 'button';
+            if (cat) {
+                b.title = cat;
+            }
+            b.appendChild(el('span', 'premios-chip-n', String(cat ? (cuenta.get(cat) || 0) : ed.datos.Elementos.length)));
+            b.addEventListener('click', function () {
+                ed.cat = cat;
+                filtros.set(ed.id, { cat: ed.cat, solo: ed.solo });
+                aplicarEdicion(pagina, ed);
+            });
+            b.premiosCat = cat;
+            fila.appendChild(b);
+        });
+
+        var pie = el('div', 'premios-barra-pie');
+        ed.resumen = el('p', 'premios-filtro-resumen');
+        ed.resumen.setAttribute('aria-live', 'polite');
+        var solo = el('button', 'premios-chip premios-solo', 'Solo ganadoras');
+        solo.type = 'button';
+        solo.addEventListener('click', function () {
+            ed.solo = !ed.solo;
+            filtros.set(ed.id, { cat: ed.cat, solo: ed.solo });
+            aplicarEdicion(pagina, ed);
+        });
+        pie.appendChild(ed.resumen);
+        pie.appendChild(solo);
+
+        barra.appendChild(fila);
+        barra.appendChild(pie);
+        cont.parentNode.insertBefore(barra, cont);
+        ed.barra = barra;
+        ed.botonSolo = solo;
+        return true;
+    }
+
+    function aplicarEdicion(pagina, ed) {
+        if (!ed.barra || !ed.barra.isConnected) {
+            if (!pintarBarra(pagina, ed)) {
+                return;
+            }
+        }
+        var cat = ed.cat;
+        ed.barra.querySelectorAll('.premios-chips .premios-chip').forEach(function (b) {
+            b.setAttribute('aria-pressed', String(b.premiosCat === cat));
+        });
+        ed.botonSolo.setAttribute('aria-pressed', String(ed.solo));
+
+        var vistas = 0;
+        var ganadoras = 0;
+        pagina.querySelectorAll(CONTENEDORES_HIJOS).forEach(function (cont) {
+            var cards = Array.prototype.slice.call(cont.querySelectorAll('.card[data-id]'));
+            cards.forEach(function (card) {
+                var info = ed.porItem.get(normId(card.getAttribute('data-id')));
+                var gano = cat ? ganoEn(info, cat) : !!info && info.Ganadas > 0;
+                var dentro = cat ? tieneCat(info, cat) : true;
+                var visible = dentro && (!ed.solo || gano);
+                card.classList.toggle('premios-fuera', !visible);
+                if (visible) {
+                    vistas++;
+                    if (gano) {
+                        ganadoras++;
+                    }
+                }
+                if (config.MostrarBanda) {
+                    ponerBanda(card, gano);
+                }
+                pintarCategorias(card, info, cat);
+            });
+
+            // Orden: con filtro, la ganadora de esa categoría primero; después, el de la API
+            // (más premios ganados, después más candidaturas). Solo se mueve algo si el orden cambia.
+            var porPadre = new Map();
+            cards.forEach(function (card) {
+                var p = card.parentNode;
+                if (!porPadre.has(p)) {
+                    porPadre.set(p, []);
+                }
+                porPadre.get(p).push(card);
+            });
+            porPadre.forEach(function (lista, padre) {
+                var clave = function (card) {
+                    var id = normId(card.getAttribute('data-id'));
+                    var pos = ed.posicion.has(id) ? ed.posicion.get(id) : 1e6;
+                    return (cat && ganoEn(ed.porItem.get(id), cat) ? 0 : 1e7) + pos;
+                };
+                var ordenadas = lista.slice().sort(function (a, b) { return clave(a) - clave(b); });
+                if (ordenadas.some(function (c, i) { return c !== lista[i]; })) {
+                    ordenadas.forEach(function (c) { padre.appendChild(c); });
+                }
+            });
+        });
+
+        var texto;
+        if (cat) {
+            texto = corto(cat) + ': ' + plural(vistas, 'título', 'títulos')
+                + (ganadoras ? (ed.solo ? '' : ', la ganadora primero') : ', ninguna ganadora en la videoteca');
+        } else {
+            texto = ed.solo
+                ? plural(vistas, 'título', 'títulos') + ' con algún premio'
+                : 'Todas las categorías: primero los que más premios ganaron, después las nominadas';
+        }
+        if (ed.resumen.textContent !== texto) {
+            ed.resumen.textContent = texto;
+        }
+    }
+
+    function vigilarEdicion(pagina, id, datos) {
+        var previo = filtros.get(id) || {};
+        var inicial = parametros().get('premiosCategoria');
+        var ed = {
+            id: id,
+            datos: datos,
+            porItem: new Map(),
+            posicion: new Map(),
+            cat: inicial && datos.Categorias.indexOf(inicial) >= 0 ? inicial : (previo.cat || null),
+            solo: !!previo.solo,
+            barra: null
+        };
+        datos.Elementos.forEach(function (e, i) {
+            ed.porItem.set(normId(e.ItemId), e);
+            ed.posicion.set(normId(e.ItemId), i);
+        });
+        filtros.set(id, { cat: ed.cat, solo: ed.solo });
+
+        aplicarEdicion(pagina, ed);
+        var pendiente = false;
+        observador = new MutationObserver(function () {
+            if (pendiente) {
+                return;
+            }
+            pendiente = true;
+            window.requestAnimationFrame(function () {
+                pendiente = false;
+                aplicarEdicion(pagina, ed);
+            });
+        });
+        observador.observe(pagina, { childList: true, subtree: true });
+    }
+
     /* ---------- Ciclo ---------- */
 
     function limpiar(idActual) {
@@ -295,6 +536,12 @@
         });
         document.querySelectorAll('.premios-banda').forEach(function (b) {
             b.remove();
+        });
+        document.querySelectorAll('.premios-barra, .premios-cats').forEach(function (n) {
+            n.remove();
+        });
+        document.querySelectorAll('.premios-fuera').forEach(function (n) {
+            n.classList.remove('premios-fuera');
         });
     }
 
@@ -328,6 +575,13 @@
             if (config.MostrarBloqueFicha && datos.Premios && datos.Premios.length
                 && !pagina.querySelector('.premios-seccion[data-premios-item="' + id + '"]')) {
                 pintarBloque(pagina, id, datos);
+            }
+            if (datos.EsEdicion) {
+                return getJSON('Premios/Colecciones/' + id + '/Candidaturas').then(function (cands) {
+                    if (miTurno === turno && idDeRuta() === id && cands.Elementos && cands.Elementos.length) {
+                        vigilarEdicion(pagina, id, cands);
+                    }
+                });
             }
             if (config.MostrarBanda && datos.EsCategoria && datos.Ganadoras && datos.Ganadoras.length) {
                 vigilarBandas(pagina, new Set(datos.Ganadoras.map(normId)));

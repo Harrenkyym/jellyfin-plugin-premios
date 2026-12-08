@@ -75,12 +75,13 @@ public class PremiosController : ControllerBase
 
         List<PremioDto> premios = _premios.PremiosDe(item).Select(p => ADto(p, visible)).ToList();
         string? carpeta = _premios.CarpetaRelativa(item);
-        bool esCategoria = item is BoxSet && carpeta is not null;
-        IReadOnlyList<Guid> ganadoras = esCategoria
+        bool esEdicion = item is BoxSet && ServicioPremios.EsEdicion(carpeta);
+        bool esCategoria = item is BoxSet && carpeta is not null && !esEdicion;
+        IReadOnlyList<Guid> ganadoras = esCategoria || esEdicion
             ? _premios.Ganadoras((BoxSet)item, visible).Select(i => i.Id).ToList()
             : Array.Empty<Guid>();
 
-        return new RespuestaItem(item.Id, premios, esCategoria, carpeta, ganadoras);
+        return new RespuestaItem(item.Id, premios, esCategoria, carpeta, ganadoras, esEdicion);
     }
 
     /// <summary>Ganadoras de una colección de categoría de la biblioteca Premios.</summary>
@@ -110,6 +111,58 @@ public class PremiosController : ControllerBase
             coleccion.Id,
             _premios.CarpetaRelativa(coleccion),
             _premios.Ganadoras(coleccion, visible).Select(i => i.Id).ToList());
+    }
+
+    /// <summary>
+    /// Candidaturas de la colección de una edición («Óscar 2025»): qué categorías ganó cada elemento y a cuáles
+    /// estuvo nominado, y las categorías de la edición en el orden de la gala (para la barra de filtro).
+    /// </summary>
+    /// <param name="coleccionId">Id de la colección de la edición.</param>
+    /// <returns>Categorías y elementos.</returns>
+    /// <response code="200">Candidaturas (listas vacías si la colección no es una edición de Premios).</response>
+    /// <response code="404">No existe, no es una colección o el usuario no puede verla.</response>
+    [HttpGet("Colecciones/{coleccionId}/Candidaturas")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<RespuestaCandidaturas> GetCandidaturas([FromRoute] Guid coleccionId)
+    {
+        Func<BaseItem, bool>? visible = Visibilidad();
+        if (visible is null)
+        {
+            return Unauthorized();
+        }
+
+        if (_biblioteca.GetItemById(coleccionId) is not BoxSet coleccion || !visible(coleccion))
+        {
+            return NotFound();
+        }
+
+        IReadOnlyList<CandidaturasDe> datos = _premios.Candidaturas(coleccion, visible);
+        IReadOnlyList<string> categorias = OrdenCategorias.Ordenar(
+            datos.SelectMany(d => d.Premios).Select(p => p.Categoria).Distinct(StringComparer.Ordinal));
+        var posicion = categorias.Select((c, i) => (c, i)).ToDictionary(x => x.c, x => x.i, StringComparer.Ordinal);
+
+        List<ElementoEdicion> elementos = datos
+            .Where(d => d.Premios.Count > 0)
+            .Select((d, orden) =>
+            {
+                var cands = d.Premios
+                    .GroupBy(p => p.Categoria, StringComparer.Ordinal)
+                    .Select(g => new CandidaturaDto(g.Key, g.Any(p => p.Ganadora)))
+                    .OrderByDescending(c => c.Ganadora)
+                    .ThenBy(c => posicion[c.Categoria])
+                    .ToList();
+                return (orden, e: new ElementoEdicion(d.Item.Id, cands.Count(c => c.Ganadora), cands));
+            })
+            .OrderByDescending(x => x.e.Ganadas)
+            .ThenByDescending(x => x.e.Categorias.Count)
+            .ThenBy(x => x.orden)
+            .Select(x => x.e)
+            .ToList();
+
+        return new RespuestaCandidaturas(coleccion.Id, _premios.CarpetaRelativa(coleccion), categorias, elementos);
     }
 
     /// <summary>Opciones de presentación (para los clientes).</summary>
@@ -191,11 +244,13 @@ public class PremiosController : ControllerBase
         }
 
         string? edicion = null, premio = null;
+        BaseItem? itemEdicion = null;
         if (p.Carpeta is not null)
         {
             string[] partes = p.Carpeta.Split('/');
             premio = partes[0];
             edicion = partes.Length >= 2 ? partes[0] + "/" + partes[1] : null;
+            itemEdicion = _premios.Resolver(edicion);
         }
 
         return new PremioDto(
@@ -206,7 +261,8 @@ public class PremiosController : ControllerBase
             p.Ganadora,
             p.Carpeta,
             Id(p.Carpeta),
-            Id(edicion),
-            Id(premio));
+            itemEdicion is not null && visible(itemEdicion) ? itemEdicion.Id : null,
+            Id(premio),
+            itemEdicion is BoxSet);
     }
 }

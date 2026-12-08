@@ -13,6 +13,7 @@ namespace Jellyfin.Plugin.Premios.Modelo;
 /// <param name="ColeccionId">Colección de la categoría (null si no existe o no es visible).</param>
 /// <param name="EdicionId">Carpeta de la edición.</param>
 /// <param name="PremioId">Carpeta del premio.</param>
+/// <param name="EdicionEsColeccion">Si la edición es una colección (se abre su ficha; si no, su listado de carpeta).</param>
 public sealed record PremioDto(
     string Nombre,
     string Edicion,
@@ -22,20 +23,45 @@ public sealed record PremioDto(
     string? Carpeta,
     Guid? ColeccionId,
     Guid? EdicionId,
-    Guid? PremioId);
+    Guid? PremioId,
+    bool EdicionEsColeccion);
 
 /// <summary>Respuesta de <c>GET /Premios/Items/{itemId}</c>.</summary>
 /// <param name="ItemId">Elemento consultado.</param>
 /// <param name="Premios">Premios y nominaciones (películas y series).</param>
 /// <param name="EsCategoria">Si el elemento es una colección de categoría de la biblioteca Premios.</param>
 /// <param name="Carpeta">Ruta relativa del elemento en la biblioteca Premios (si está en ella).</param>
-/// <param name="Ganadoras">Ids de las ganadoras de esa categoría (solo si es una categoría).</param>
+/// <param name="Ganadoras">Ids de las ganadoras: de esa categoría, o de alguna categoría si es una edición.</param>
+/// <param name="EsEdicion">Si el elemento es la colección de una edición de la biblioteca Premios.</param>
 public sealed record RespuestaItem(
     Guid ItemId,
     IReadOnlyList<PremioDto> Premios,
     bool EsCategoria,
     string? Carpeta,
-    IReadOnlyList<Guid> Ganadoras);
+    IReadOnlyList<Guid> Ganadoras,
+    bool EsEdicion);
+
+/// <summary>Una candidatura de un elemento en una edición.</summary>
+/// <param name="Categoria">Categoría.</param>
+/// <param name="Ganadora">Si la ganó.</param>
+public sealed record CandidaturaDto(string Categoria, bool Ganadora);
+
+/// <summary>Un elemento de la colección de una edición y sus candidaturas.</summary>
+/// <param name="ItemId">Elemento.</param>
+/// <param name="Ganadas">Número de categorías ganadas.</param>
+/// <param name="Categorias">Candidaturas: primero las ganadas; cada grupo, en el orden de la edición.</param>
+public sealed record ElementoEdicion(Guid ItemId, int Ganadas, IReadOnlyList<CandidaturaDto> Categorias);
+
+/// <summary>Respuesta de <c>GET /Premios/Colecciones/{id}/Candidaturas</c>.</summary>
+/// <param name="ColeccionId">Colección de la edición.</param>
+/// <param name="Carpeta">Ruta relativa («Óscar/Óscar 2025»).</param>
+/// <param name="Categorias">Categorías con alguna candidata visible, en el orden de la gala.</param>
+/// <param name="Elementos">Elementos: primero los que más ganaron, después los de más candidaturas.</param>
+public sealed record RespuestaCandidaturas(
+    Guid ColeccionId,
+    string? Carpeta,
+    IReadOnlyList<string> Categorias,
+    IReadOnlyList<ElementoEdicion> Elementos);
 
 /// <summary>Respuesta de <c>GET /Premios/Colecciones/{id}/Ganadoras</c>.</summary>
 /// <param name="ColeccionId">Colección.</param>
