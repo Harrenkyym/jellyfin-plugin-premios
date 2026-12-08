@@ -40,16 +40,73 @@ public sealed class PremiosPersonas
     /// <returns>Premios en el orden del fichero.</returns>
     public IReadOnlyList<PremioPersona> De(Guid personaId)
     {
+        Estado? e = Cargar();
+        return e is not null && e.Personas.TryGetValue(personaId.ToString("N"), out List<PremioPersona>? lista)
+            ? lista
+            : Array.Empty<PremioPersona>();
+    }
+
+    /// <summary>Personas que recibieron (o a las que se nominó por) una categoría con una obra concreta.</summary>
+    /// <param name="obraId">Película o serie.</param>
+    /// <param name="carpeta">Ruta relativa de la categoría («Óscar/Óscar 1961/Mejor actor principal»).</param>
+    /// <returns>Ids de persona (vacío si no se sabe).</returns>
+    public IReadOnlyList<Guid> PersonasDe(Guid obraId, string? carpeta)
+    {
+        Estado? e = Cargar();
+        return e is not null && carpeta is not null
+            && e.PorObra.TryGetValue(ClaveObra(obraId.ToString("N"), carpeta), out List<Guid>? lista)
+            ? lista
+            : Array.Empty<Guid>();
+    }
+
+    /// <summary>Índice inverso: obra y categoría → personas.</summary>
+    /// <param name="personas">Premios por id de persona.</param>
+    /// <returns>Personas por obra y categoría.</returns>
+    internal static Dictionary<string, List<Guid>> IndexarPorObra(Dictionary<string, List<PremioPersona>> personas)
+    {
+        var res = new Dictionary<string, List<Guid>>(StringComparer.Ordinal);
+        foreach (KeyValuePair<string, List<PremioPersona>> kv in personas)
+        {
+            Guid persona = Guid.Parse(kv.Key);
+            foreach (PremioPersona p in kv.Value)
+            {
+                string? carpeta = NfoPremios.NormalizarCarpeta(p.Carpeta);
+                if (!Guid.TryParse(p.ObraId, out Guid obra) || carpeta is null)
+                {
+                    continue;
+                }
+
+                string clave = ClaveObra(obra.ToString("N"), carpeta);
+                if (!res.TryGetValue(clave, out List<Guid>? lista))
+                {
+                    lista = new List<Guid>();
+                    res[clave] = lista;
+                }
+
+                if (!lista.Contains(persona))
+                {
+                    lista.Add(persona);
+                }
+            }
+        }
+
+        return res;
+    }
+
+    private static string ClaveObra(string obraN, string carpeta) => obraN + "\u0000" + carpeta;
+
+    private Estado? Cargar()
+    {
         string? raiz = _premios.RaizPremios();
         if (raiz is null)
         {
-            return Array.Empty<PremioPersona>();
+            return null;
         }
 
         var fi = new FileInfo(Path.Combine(raiz, Fichero));
         if (!fi.Exists)
         {
-            return Array.Empty<PremioPersona>();
+            return null;
         }
 
         Estado? e = _estado;
@@ -66,9 +123,7 @@ public sealed class PremiosPersonas
             }
         }
 
-        return e is not null && e.Personas.TryGetValue(personaId.ToString("N"), out List<PremioPersona>? lista)
-            ? lista
-            : Array.Empty<PremioPersona>();
+        return e;
     }
 
     /// <summary>Interpreta el contenido del fichero.</summary>
@@ -99,7 +154,8 @@ public sealed class PremiosPersonas
     {
         try
         {
-            return new Estado(fi.LastWriteTimeUtc, fi.Length, Interpretar(File.ReadAllText(fi.FullName)));
+            Dictionary<string, List<PremioPersona>> personas = Interpretar(File.ReadAllText(fi.FullName));
+            return new Estado(fi.LastWriteTimeUtc, fi.Length, personas, IndexarPorObra(personas));
         }
         catch (IOException ex)
         {
@@ -117,7 +173,11 @@ public sealed class PremiosPersonas
         return null;
     }
 
-    private sealed record Estado(DateTime Fecha, long Tamano, Dictionary<string, List<PremioPersona>> Personas);
+    private sealed record Estado(
+        DateTime Fecha,
+        long Tamano,
+        Dictionary<string, List<PremioPersona>> Personas,
+        Dictionary<string, List<Guid>> PorObra);
 
     private sealed class Contenido
     {

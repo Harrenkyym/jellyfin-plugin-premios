@@ -157,6 +157,18 @@ public sealed class ServicioPremios
     /// <returns>true si tiene exactamente dos niveles (premio y edición).</returns>
     public static bool EsEdicion(string? carpeta) => carpeta is not null && carpeta.Split('/').Length == 2;
 
+    /// <summary>
+    /// Indica si una categoría no es un premio sino la presencia en una lista (las 10 películas del año del AFI y
+    /// similares): no tiene ganadoras ni nominadas.
+    /// </summary>
+    /// <param name="categoria">Categoría.</param>
+    /// <returns>true si es una lista.</returns>
+    public static bool EsLista(string? categoria) => categoria is not null
+        && System.Text.RegularExpressions.Regex.IsMatch(
+            categoria,
+            @"^\s*(mejores pel[ií]culas del a[nñ]o|top\s*\d+|lista\b)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     /// <summary>Indica si un premio del .nfo pertenece a la colección de esa ruta (su categoría o su edición).</summary>
     /// <param name="premio">Premio del .nfo.</param>
     /// <param name="carpeta">Ruta relativa de la colección.</param>
@@ -193,7 +205,7 @@ public sealed class ServicioPremios
         }
 
         return coleccion.GetLinkedChildren()
-            .Where(i => PremiosDe(i).Any(p => p.Ganadora && Corresponde(p, carpeta)))
+            .Where(i => PremiosDe(i).Any(p => p.Ganadora && !EsLista(p.Categoria) && Corresponde(p, carpeta)))
             .Where(visible)
             .ToList();
     }

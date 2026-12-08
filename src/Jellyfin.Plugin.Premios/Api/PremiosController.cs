@@ -76,7 +76,7 @@ public class PremiosController : ControllerBase
             return NotFound();
         }
 
-        List<PremioDto> premios = _premios.PremiosDe(item).Select(p => ADto(p, visible)).ToList();
+        List<PremioDto> premios = _premios.PremiosDe(item).Select(p => ADto(p, visible, item.Id)).ToList();
         string? carpeta = _premios.CarpetaRelativa(item);
         bool esEdicion = item is BoxSet && ServicioPremios.EsEdicion(carpeta);
         bool esCategoria = item is BoxSet && carpeta is not null && !esEdicion;
@@ -153,7 +153,15 @@ public class PremiosController : ControllerBase
             {
                 var cands = d.Premios
                     .GroupBy(p => p.Categoria, StringComparer.Ordinal)
-                    .Select(g => new CandidaturaDto(g.Key, g.Any(p => p.Ganadora)))
+                    .Select(g =>
+                    {
+                        bool lista = ServicioPremios.EsLista(g.Key);
+                        return new CandidaturaDto(
+                            g.Key,
+                            !lista && g.Any(p => p.Ganadora),
+                            lista,
+                            Interpretes(d.Item.Id, g.Key, g.First().Carpeta));
+                    })
                     .OrderByDescending(c => c.Ganadora)
                     .ThenBy(c => posicion[c.Categoria])
                     .ToList();
@@ -306,7 +314,24 @@ public class PremiosController : ControllerBase
         return i => i.IsVisible(usuario);
     }
 
-    private PremioDto ADto(Premio p, Func<BaseItem, bool> visible)
+    // Nombres de quien recibió (o estuvo nominado por) una categoría de interpretación con esa obra.
+    private IReadOnlyList<string>? Interpretes(Guid obra, string categoria, string? carpeta)
+    {
+        int peso = OrdenCategorias.Peso(categoria);
+        if (peso < 3 || peso > 6 || carpeta is null)
+        {
+            return null;
+        }
+
+        List<string> nombres = _personas.PersonasDe(obra, carpeta)
+            .Select(id => _biblioteca.GetItemById(id)?.Name)
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Select(n => n!)
+            .ToList();
+        return nombres.Count > 0 ? nombres : null;
+    }
+
+    private PremioDto ADto(Premio p, Func<BaseItem, bool> visible, Guid obra)
     {
         Guid? Id(string? carpeta)
         {
@@ -324,16 +349,19 @@ public class PremiosController : ControllerBase
             itemEdicion = _premios.Resolver(edicion);
         }
 
+        bool lista = ServicioPremios.EsLista(p.Categoria);
         return new PremioDto(
             p.Nombre,
             p.Edicion,
             p.Categoria,
-            p.Resultado,
-            p.Ganadora,
+            lista ? "lista" : p.Resultado,
+            p.Ganadora && !lista,
             p.Carpeta,
             Id(p.Carpeta),
             itemEdicion is not null && visible(itemEdicion) ? itemEdicion.Id : null,
             Id(premio),
-            itemEdicion is BoxSet);
+            itemEdicion is BoxSet,
+            lista,
+            Interpretes(obra, p.Categoria, p.Carpeta));
     }
 }

@@ -219,3 +219,7 @@
 .premios-fuera {
     display: none !important;
 }
+
+.premios-cat--lista {
+    opacity: .85;
+}

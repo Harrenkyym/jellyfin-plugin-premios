@@ -14,6 +14,8 @@ namespace Jellyfin.Plugin.Premios.Modelo;
 /// <param name="EdicionId">Carpeta de la edición.</param>
 /// <param name="PremioId">Carpeta del premio.</param>
 /// <param name="EdicionEsColeccion">Si la edición es una colección (se abre su ficha; si no, su listado de carpeta).</param>
+/// <param name="EsLista">Si no es un premio sino la presencia en una lista (p. ej. las 10 películas del año del AFI).</param>
+/// <param name="Interpretes">En las categorías de interpretación, quién la recibió o estuvo nominado (si se sabe).</param>
 public sealed record PremioDto(
     string Nombre,
     string Edicion,
@@ -24,7 +26,9 @@ public sealed record PremioDto(
     Guid? ColeccionId,
     Guid? EdicionId,
     Guid? PremioId,
-    bool EdicionEsColeccion);
+    bool EdicionEsColeccion,
+    bool EsLista,
+    IReadOnlyList<string>? Interpretes);
 
 /// <summary>Respuesta de <c>GET /Premios/Items/{itemId}</c>.</summary>
 /// <param name="ItemId">Elemento consultado.</param>
@@ -75,8 +79,10 @@ public sealed record RespuestaPersona(Guid PersonaId, IReadOnlyList<PremioPerson
 
 /// <summary>Una candidatura de un elemento en una edición.</summary>
 /// <param name="Categoria">Categoría.</param>
-/// <param name="Ganadora">Si la ganó.</param>
-public sealed record CandidaturaDto(string Categoria, bool Ganadora);
+/// <param name="Ganadora">Si la ganó (nunca en una lista).</param>
+/// <param name="EsLista">Si es la presencia en una lista, no un premio.</param>
+/// <param name="Interpretes">En las categorías de interpretación, quién (si se sabe).</param>
+public sealed record CandidaturaDto(string Categoria, bool Ganadora, bool EsLista, IReadOnlyList<string>? Interpretes);
 
 /// <summary>Un elemento de la colección de una edición y sus candidaturas.</summary>
 /// <param name="ItemId">Elemento.</param>

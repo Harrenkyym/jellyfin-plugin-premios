@@ -162,11 +162,11 @@
             var g = porClave.get(clave);
             if (!g) {
                 g = { nombre: p.Nombre, edicion: p.Edicion, enlace: hrefEdicion(p), persona: 'Obra' in p,
-                    ganadas: [], nominadas: [], pos: i };
+                    ganadas: [], nominadas: [], listas: [], pos: i };
                 porClave.set(clave, g);
                 grupos.push(g);
             }
-            (p.Ganadora ? g.ganadas : g.nominadas).push(p);
+            (p.EsLista ? g.listas : p.Ganadora ? g.ganadas : g.nominadas).push(p);
         });
         grupos.sort(function (a, b) {
             return (rango(a.nombre) - rango(b.nombre))
@@ -185,6 +185,9 @@
     // Categoría (con enlace) y, si es de una persona, la obra entre paréntesis (con enlace a su ficha).
     function etiqueta(cuerpo, p) {
         cuerpo.appendChild(enlaceOTexto(hrefCategoria(p), 'premios-categoria', p.Categoria));
+        if (p.Interpretes && p.Interpretes.length) {
+            cuerpo.appendChild(document.createTextNode(' (' + p.Interpretes.join(', ') + ')'));
+        }
         if (p.Obra) {
             cuerpo.appendChild(document.createTextNode(' ('));
             cuerpo.appendChild(enlaceOTexto(p.ObraId ? enlace(p.ObraId, false) : null, 'premios-obra', p.Obra));
@@ -213,6 +216,9 @@
                 cuerpo.appendChild(document.createTextNode('. '));
                 cuerpo.appendChild(el('span', 'premios-nominaciones', plural(total, 'nominación', 'nominaciones')));
             }
+        } else if (total === 0) {
+            // Solo listas (p. ej. las 10 películas del año del AFI): ni ganadora ni nominada.
+            cuerpo.appendChild(document.createTextNode(': '));
         } else if (total === 1) {
             cuerpo.appendChild(document.createTextNode(g.persona ? ': nominación a ' : ': nominada a '));
             etiqueta(cuerpo, g.nominadas[0]);
@@ -224,9 +230,15 @@
                 cuerpo.appendChild(document.createTextNode(' (' + obras[0] + ')'));
             }
         }
+        g.listas.forEach(function (p, i) {
+            if (i || total) {
+                cuerpo.appendChild(document.createTextNode(total && !i ? '. En la lista: ' : ', '));
+            }
+            etiqueta(cuerpo, p);
+        });
         cuerpo.title = g.ganadas.concat(g.nominadas).map(function (p) {
             return (p.Ganadora ? '🏆 ' : '· ') + p.Categoria + (p.Obra ? ' (' + p.Obra + ')' : '');
-        }).join('\n');
+        }).concat(g.listas.map(function (p) { return '· ' + p.Categoria + ' (lista)'; })).join('\n');
         fila.appendChild(cuerpo);
         return fila;
     }
@@ -236,9 +248,17 @@
         seccion.setAttribute('data-premios-item', id);
 
         var ganadas = datos.Premios.filter(function (p) { return p.Ganadora; }).length;
+        var listas = datos.Premios.filter(function (p) { return p.EsLista; }).length;
+        var candidaturas = datos.Premios.length - listas;
+        var resumen = [];
+        if (candidaturas) {
+            resumen.push(plural(ganadas, 'premio', 'premios'), plural(candidaturas, 'nominación', 'nominaciones'));
+        }
+        if (listas) {
+            resumen.push(plural(listas, 'lista', 'listas'));
+        }
         var titulo = el('h2', 'sectionTitle sectionTitle-cards padded-right premios-titulo', config.TituloBloque);
-        titulo.appendChild(el('span', 'premios-resumen',
-            plural(ganadas, 'premio', 'premios') + ' · ' + plural(datos.Premios.length, 'nominación', 'nominaciones')));
+        titulo.appendChild(el('span', 'premios-resumen', resumen.join(' · ')));
         seccion.appendChild(titulo);
 
         var lista = el('div', 'premios-lista padded-right');
@@ -374,9 +394,11 @@
         lista = el('div', 'premios-cats');
         lista.setAttribute('data-clave', clave);
         info.Categorias.forEach(function (c, i) {
-            var n = el('span', 'premios-cat ' + (c.Ganadora ? 'premios-cat--ganada' : 'premios-cat--nominada')
-                + (c.Categoria === cat ? ' premios-cat--sel' : ''), (c.Ganadora ? '★ ' : '') + corto(c.Categoria));
-            n.title = c.Categoria + (c.Ganadora ? ': ganadora' : ': nominada');
+            var clase = c.EsLista ? 'premios-cat--lista' : (c.Ganadora ? 'premios-cat--ganada' : 'premios-cat--nominada');
+            var quien = c.Interpretes && c.Interpretes.length ? ' (' + c.Interpretes.join(', ') + ')' : '';
+            var n = el('span', 'premios-cat ' + clase + (c.Categoria === cat ? ' premios-cat--sel' : ''),
+                (c.Ganadora ? '★ ' : '') + corto(c.Categoria) + quien);
+            n.title = c.Categoria + quien + (c.EsLista ? ': en la lista' : (c.Ganadora ? ': ganadora' : ': nominada'));
             lista.appendChild(n);
             if (i < info.Categorias.length - 1) {
                 lista.appendChild(document.createTextNode(' · '));
@@ -431,8 +453,11 @@
             filtros.set(ed.id, { cat: ed.cat, solo: ed.solo });
             aplicarEdicion(pagina, ed);
         });
+        ed.hayGanadoras = ed.datos.Elementos.some(function (e) { return e.Ganadas > 0; });
         pie.appendChild(ed.resumen);
-        pie.appendChild(solo);
+        if (ed.hayGanadoras) {
+            pie.appendChild(solo);
+        }
 
         barra.appendChild(fila);
         barra.appendChild(pie);
@@ -500,7 +525,12 @@
         });
 
         var texto;
-        if (cat) {
+        var esLista = cat ? ed.datos.Elementos.some(function (e) {
+            return e.Categorias.some(function (c) { return c.Categoria === cat && c.EsLista; });
+        }) : !ed.hayGanadoras;
+        if (esLista) {
+            texto = (cat ? corto(cat) + ': ' : '') + plural(vistas, 'título', 'títulos') + ' en la lista';
+        } else if (cat) {
             texto = corto(cat) + ': ' + plural(vistas, 'título', 'títulos')
                 + (ganadoras ? (ed.solo ? '' : ', la ganadora primero') : ', ninguna ganadora en la videoteca');
         } else {
