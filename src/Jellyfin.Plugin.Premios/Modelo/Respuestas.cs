@@ -33,13 +33,45 @@ public sealed record PremioDto(
 /// <param name="Carpeta">Ruta relativa del elemento en la biblioteca Premios (si está en ella).</param>
 /// <param name="Ganadoras">Ids de las ganadoras: de esa categoría, o de alguna categoría si es una edición.</param>
 /// <param name="EsEdicion">Si el elemento es la colección de una edición de la biblioteca Premios.</param>
+/// <param name="EsPersona">Si el elemento es una persona (sus premios, en <c>GET /Premios/Personas/{id}</c>).</param>
 public sealed record RespuestaItem(
     Guid ItemId,
     IReadOnlyList<PremioDto> Premios,
     bool EsCategoria,
     string? Carpeta,
     IReadOnlyList<Guid> Ganadoras,
-    bool EsEdicion);
+    bool EsEdicion,
+    bool EsPersona);
+
+/// <summary>Premio o nominación de una persona, listo para pintar.</summary>
+/// <param name="Nombre">Premio («Óscar»).</param>
+/// <param name="Edicion">Edición («1993»).</param>
+/// <param name="Categoria">Categoría.</param>
+/// <param name="Ganadora">Si lo ganó.</param>
+/// <param name="Obra">Título de la obra por la que se le premió o nominó.</param>
+/// <param name="ObraId">La obra en la videoteca (null si no está o no es visible).</param>
+/// <param name="Carpeta">Ruta relativa de la categoría en la biblioteca Premios.</param>
+/// <param name="ColeccionId">Colección de la categoría (null si no existe o no es visible).</param>
+/// <param name="EdicionId">Edición (colección o carpeta).</param>
+/// <param name="PremioId">Carpeta del premio.</param>
+/// <param name="EdicionEsColeccion">Si la edición es una colección.</param>
+public sealed record PremioPersonaDto(
+    string Nombre,
+    string Edicion,
+    string Categoria,
+    bool Ganadora,
+    string? Obra,
+    Guid? ObraId,
+    string? Carpeta,
+    Guid? ColeccionId,
+    Guid? EdicionId,
+    Guid? PremioId,
+    bool EdicionEsColeccion);
+
+/// <summary>Respuesta de <c>GET /Premios/Personas/{personaId}</c>.</summary>
+/// <param name="PersonaId">Persona.</param>
+/// <param name="Premios">Sus premios y nominaciones.</param>
+public sealed record RespuestaPersona(Guid PersonaId, IReadOnlyList<PremioPersonaDto> Premios);
 
 /// <summary>Una candidatura de un elemento en una edición.</summary>
 /// <param name="Categoria">Categoría.</param>

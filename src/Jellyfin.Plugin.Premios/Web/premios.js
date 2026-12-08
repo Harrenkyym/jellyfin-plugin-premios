@@ -161,7 +161,7 @@
             var clave = p.Nombre + '\u0000' + p.Edicion;
             var g = porClave.get(clave);
             if (!g) {
-                g = { nombre: p.Nombre, edicion: p.Edicion, enlace: hrefEdicion(p),
+                g = { nombre: p.Nombre, edicion: p.Edicion, enlace: hrefEdicion(p), persona: 'Obra' in p,
                     ganadas: [], nominadas: [], pos: i };
                 porClave.set(clave, g);
                 grupos.push(g);
@@ -182,6 +182,16 @@
 
     // «1961  Óscar: 5 premios: Mejor película, Mejor dirección… 10 nominaciones»
     // La línea lleva a la edición del premio; cada categoría ganada, a su colección.
+    // Categoría (con enlace) y, si es de una persona, la obra entre paréntesis (con enlace a su ficha).
+    function etiqueta(cuerpo, p) {
+        cuerpo.appendChild(enlaceOTexto(hrefCategoria(p), 'premios-categoria', p.Categoria));
+        if (p.Obra) {
+            cuerpo.appendChild(document.createTextNode(' ('));
+            cuerpo.appendChild(enlaceOTexto(p.ObraId ? enlace(p.ObraId, false) : null, 'premios-obra', p.Obra));
+            cuerpo.appendChild(document.createTextNode(')'));
+        }
+    }
+
     function pintarLinea(g) {
         var fila = el('div', 'premios-linea' + (g.ganadas.length ? ' premios-linea--ganadora' : ''));
         fila.appendChild(el('span', 'premios-anio', g.edicion));
@@ -197,21 +207,25 @@
                 if (i) {
                     cuerpo.appendChild(document.createTextNode(', '));
                 }
-                cuerpo.appendChild(enlaceOTexto(hrefCategoria(p), 'premios-categoria', p.Categoria));
+                etiqueta(cuerpo, p);
             });
             if (total > g.ganadas.length) {
                 cuerpo.appendChild(document.createTextNode('. '));
                 cuerpo.appendChild(el('span', 'premios-nominaciones', plural(total, 'nominación', 'nominaciones')));
             }
         } else if (total === 1) {
-            cuerpo.appendChild(document.createTextNode(': nominada a '));
-            cuerpo.appendChild(enlaceOTexto(hrefCategoria(g.nominadas[0]), 'premios-categoria', g.nominadas[0].Categoria));
+            cuerpo.appendChild(document.createTextNode(g.persona ? ': nominación a ' : ': nominada a '));
+            etiqueta(cuerpo, g.nominadas[0]);
         } else {
             cuerpo.appendChild(document.createTextNode(': '));
             cuerpo.appendChild(el('span', 'premios-nominaciones', plural(total, 'nominación', 'nominaciones')));
+            var obras = g.nominadas.map(function (p) { return p.Obra; }).filter(function (o, i, a) { return o && a.indexOf(o) === i; });
+            if (g.persona && obras.length === 1) {
+                cuerpo.appendChild(document.createTextNode(' (' + obras[0] + ')'));
+            }
         }
         cuerpo.title = g.ganadas.concat(g.nominadas).map(function (p) {
-            return (p.Ganadora ? '🏆 ' : '· ') + p.Categoria;
+            return (p.Ganadora ? '🏆 ' : '· ') + p.Categoria + (p.Obra ? ' (' + p.Obra + ')' : '');
         }).join('\n');
         fila.appendChild(cuerpo);
         return fila;
@@ -246,6 +260,13 @@
                 mas.remove();
             });
             seccion.appendChild(mas);
+        }
+
+        // Persona: antes de su filmografía.
+        var filmografia = datos.persona ? pagina.querySelector('.collectionItems') : null;
+        if (filmografia && filmografia.parentNode) {
+            filmografia.parentNode.insertBefore(seccion, filmografia);
+            return true;
         }
 
         // Después del reparto; si la ficha no tiene reparto, antes de colecciones/recomendaciones.
@@ -365,7 +386,10 @@
     }
 
     function pintarBarra(pagina, ed) {
-        var cont = pagina.querySelector(CONTENEDORES_HIJOS);
+        // El primer contenedor con tarjetas (hay otros vacíos y ocultos en la parte de arriba de la ficha).
+        var cont = Array.prototype.find.call(pagina.querySelectorAll(CONTENEDORES_HIJOS), function (c) {
+            return !c.classList.contains('hide') && c.querySelector('.card[data-id]');
+        });
         if (!cont || !cont.parentNode) {
             return false;
         }
@@ -575,6 +599,14 @@
             if (config.MostrarBloqueFicha && datos.Premios && datos.Premios.length
                 && !pagina.querySelector('.premios-seccion[data-premios-item="' + id + '"]')) {
                 pintarBloque(pagina, id, datos);
+            }
+            if (datos.EsPersona && config.MostrarBloqueFicha) {
+                return getJSON('Premios/Personas/' + id).then(function (r) {
+                    if (miTurno === turno && idDeRuta() === id && r.Premios && r.Premios.length
+                        && !pagina.querySelector('.premios-seccion[data-premios-item="' + id + '"]')) {
+                        pintarBloque(pagina, id, { Premios: r.Premios, persona: true });
+                    }
+                });
             }
             if (datos.EsEdicion) {
                 return getJSON('Premios/Colecciones/' + id + '/Candidaturas').then(function (cands) {

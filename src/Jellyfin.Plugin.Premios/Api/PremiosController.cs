@@ -32,6 +32,7 @@ public class PremiosController : ControllerBase
     private readonly ILibraryManager _biblioteca;
     private readonly IUserManager _usuarios;
     private readonly ServicioPremios _premios;
+    private readonly PremiosPersonas _personas;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PremiosController"/> class.
@@ -39,8 +40,10 @@ public class PremiosController : ControllerBase
     /// <param name="biblioteca">Biblioteca.</param>
     /// <param name="usuarios">Usuarios.</param>
     /// <param name="premios">Servicio de premios.</param>
-    public PremiosController(ILibraryManager biblioteca, IUserManager usuarios, ServicioPremios premios)
+    /// <param name="personas">Premios de las personas.</param>
+    public PremiosController(ILibraryManager biblioteca, IUserManager usuarios, ServicioPremios premios, PremiosPersonas personas)
     {
+        _personas = personas;
         _biblioteca = biblioteca;
         _usuarios = usuarios;
         _premios = premios;
@@ -81,7 +84,7 @@ public class PremiosController : ControllerBase
             ? _premios.Ganadoras((BoxSet)item, visible).Select(i => i.Id).ToList()
             : Array.Empty<Guid>();
 
-        return new RespuestaItem(item.Id, premios, esCategoria, carpeta, ganadoras, esEdicion);
+        return new RespuestaItem(item.Id, premios, esCategoria, carpeta, ganadoras, esEdicion, item is Person);
     }
 
     /// <summary>Ganadoras de una colección de categoría de la biblioteca Premios.</summary>
@@ -163,6 +166,74 @@ public class PremiosController : ControllerBase
             .ToList();
 
         return new RespuestaCandidaturas(coleccion.Id, _premios.CarpetaRelativa(coleccion), categorias, elementos);
+    }
+
+    /// <summary>Premios y nominaciones de una persona (dirección, interpretación, guion, música…).</summary>
+    /// <param name="personaId">Id de la persona.</param>
+    /// <returns>Sus premios, con los enlaces a la obra y a la biblioteca Premios ya resueltos.</returns>
+    /// <response code="200">Premios (lista vacía si no tiene).</response>
+    /// <response code="404">No existe, no es una persona o el usuario no puede verla.</response>
+    [HttpGet("Personas/{personaId}")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<RespuestaPersona> GetPersona([FromRoute] Guid personaId)
+    {
+        Func<BaseItem, bool>? visible = Visibilidad();
+        if (visible is null)
+        {
+            return Unauthorized();
+        }
+
+        if (_biblioteca.GetItemById(personaId) is not Person persona || !visible(persona))
+        {
+            return NotFound();
+        }
+
+        var resueltos = new Dictionary<string, BaseItem?>(StringComparer.Ordinal);
+        BaseItem? Resolver(string? carpeta)
+        {
+            if (carpeta is null)
+            {
+                return null;
+            }
+
+            if (!resueltos.TryGetValue(carpeta, out BaseItem? i))
+            {
+                i = _premios.Resolver(carpeta);
+                resueltos[carpeta] = i;
+            }
+
+            return i is not null && visible(i) ? i : null;
+        }
+
+        List<PremioPersonaDto> premios = _personas.De(persona.Id).Select(p =>
+        {
+            string? carpeta = NfoPremios.NormalizarCarpeta(p.Carpeta);
+            string[] partes = carpeta?.Split('/') ?? Array.Empty<string>();
+            BaseItem? edicion = partes.Length >= 2 ? Resolver(partes[0] + "/" + partes[1]) : null;
+            Guid? obra = null;
+            if (Guid.TryParse(p.ObraId, out Guid oid) && _biblioteca.GetItemById(oid) is BaseItem o && visible(o))
+            {
+                obra = o.Id;
+            }
+
+            return new PremioPersonaDto(
+                p.Nombre,
+                p.Edicion,
+                p.Categoria,
+                p.Ganadora,
+                p.Obra,
+                obra,
+                carpeta,
+                Resolver(carpeta)?.Id,
+                edicion?.Id,
+                partes.Length >= 1 ? Resolver(partes[0])?.Id : null,
+                edicion is BoxSet);
+        }).ToList();
+
+        return new RespuestaPersona(persona.Id, premios);
     }
 
     /// <summary>Opciones de presentación (para los clientes).</summary>

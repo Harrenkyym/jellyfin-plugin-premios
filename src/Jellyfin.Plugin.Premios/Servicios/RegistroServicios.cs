@@ -13,5 +13,6 @@ public class RegistroServicios : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
         serviceCollection.AddSingleton<ServicioPremios>();
+        serviceCollection.AddSingleton<PremiosPersonas>();
     }
 }
