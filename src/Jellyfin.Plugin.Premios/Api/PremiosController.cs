@@ -315,7 +315,7 @@ public class PremiosController : ControllerBase
     }
 
     // Nombres de quien recibió (o estuvo nominado por) una categoría de interpretación con esa obra.
-    private IReadOnlyList<string>? Interpretes(Guid obra, string categoria, string? carpeta)
+    private List<string>? Interpretes(Guid obra, string categoria, string? carpeta)
     {
         int peso = OrdenCategorias.Peso(categoria);
         if (peso < 3 || peso > 6 || carpeta is null)
