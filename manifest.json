@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Harrenkyym/jellyfin-plugin-premios/main/logo.png",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "Premios 1.1.0: colección por edición con barra de categorías, cinta GANADORA y categorías bajo cada póster; nueva API /Colecciones/{id}/Candidaturas",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Harrenkyym/jellyfin-plugin-premios/releases/download/v1.1.0/premios_1.1.0.0.zip",
+        "checksum": "f8bf2224ba4b392748f75dccdc79303e",
+        "timestamp": "2026-12-08T10:37:18Z"
+      },
+      {
         "version": "1.0.3.0",
         "changelog": "Premios 1.0.3: bloque de la ficha compacto (una línea por premio y año, estilo FilmAffinity), después del reparto",
         "targetAbi": "12.4.0.0",
