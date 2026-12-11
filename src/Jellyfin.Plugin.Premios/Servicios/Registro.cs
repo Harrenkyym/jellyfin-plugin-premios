@@ -22,4 +22,7 @@ internal static partial class Registro
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "Premios: índice con {Premios} premios y {Ediciones} ediciones de {Titulos} títulos en {Ms} ms")]
     public static partial void IndiceConstruido(this ILogger log, int premios, int ediciones, int titulos, long ms);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Warning, Message = "Premios: no se pudo construir el índice; se reintentará")]
+    public static partial void IndiceFallido(this ILogger log, Exception ex);
 }

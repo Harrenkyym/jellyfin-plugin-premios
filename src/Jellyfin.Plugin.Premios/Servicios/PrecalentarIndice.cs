@@ -36,7 +36,7 @@ public sealed class PrecalentarIndice : IHostedService, IDisposable
                 try
                 {
                     await Task.Delay(Espera, t).ConfigureAwait(false);
-                    await _indice.ObtenerAsync(t).ConfigureAwait(false);
+                    _indice.Preparar();
                 }
                 catch (OperationCanceledException)
                 {

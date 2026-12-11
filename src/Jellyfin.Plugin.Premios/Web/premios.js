@@ -608,14 +608,29 @@
         return /^#\/home/i.test(window.location.hash || '') && parametros().get('premios') === '1';
     }
 
+    // Justo debajo de la cabecera de Jellyfin (su alto cambia según la pantalla y la portada).
+    function colocarVista() {
+        if (!vista) {
+            return;
+        }
+        var abajo = 0;
+        document.querySelectorAll('.skinHeader, .headerTop, header').forEach(function (h) {
+            var r = h.getBoundingClientRect();
+            if (r.height > 0 && r.top < 5) {
+                abajo = Math.max(abajo, r.bottom);
+            }
+        });
+        vista.style.top = Math.max(Math.round(abajo), 64) + 'px';
+    }
+    window.addEventListener('resize', colocarVista);
+
     function contenedorVista() {
         if (!vista || !vista.isConnected) {
             vista = el('div', 'premios-vista');
             vista.setAttribute('role', 'main');
             document.body.appendChild(vista);
         }
-        var cab = document.querySelector('.skinHeader');
-        vista.style.top = (cab ? cab.offsetHeight : 64) + 'px';
+        colocarVista();
         document.documentElement.classList.add('premios-vista-abierta');
         vista.textContent = '';
         vista.scrollTop = 0;
@@ -799,6 +814,17 @@
             return getJSON(ruta);
         }).then(function (r) {
             if (miTurno !== turnoVista || !enVista()) {
+                return null;
+            }
+            if (r.Preparando) {
+                // El índice de premios se está preparando (tras arrancar Jellyfin): se vuelve a preguntar.
+                caja.textContent = '';
+                caja.appendChild(el('p', 'premios-vista-resumen', 'Preparando los premios… (tras reiniciar el servidor tarda alrededor de un minuto)'));
+                setTimeout(function () {
+                    if (miTurno === turnoVista && enVista()) {
+                        abrirVista();
+                    }
+                }, 4000);
                 return null;
             }
             if (r.Premios) {

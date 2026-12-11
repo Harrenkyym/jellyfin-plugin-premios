@@ -5,8 +5,6 @@ using System.Linq;
 using System.Net.Mime;
 using System.Reflection;
 using System.Security.Claims;
-using System.Threading;
-using System.Threading.Tasks;
 using Jellyfin.Plugin.Premios.Modelo;
 using Jellyfin.Plugin.Premios.Servicios;
 using MediaBrowser.Controller.Entities;
@@ -260,19 +258,17 @@ public class PremiosController : ControllerBase
     /// <param name="edicion">Edición («2024»). Con premio y sin edición ni categoría, la lista de ediciones.</param>
     /// <param name="categoria">Categoría exacta. Con edición, filtra; sin edición, la categoría en todos los años.</param>
     /// <param name="resultado">ganadora (ganaron algo), nominada (no ganaron nada) o todas.</param>
-    /// <param name="cancelar">Cancelación.</param>
     /// <returns>Premios, ediciones o títulos.</returns>
     /// <response code="200">Vista (listas vacías si no hay nada).</response>
     [HttpGet("Vista")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<RespuestaVista>> GetVista(
+    public ActionResult<RespuestaVista> GetVista(
         [FromQuery] string? premio,
         [FromQuery] string? edicion,
         [FromQuery] string? categoria,
-        [FromQuery] string? resultado,
-        CancellationToken cancelar)
+        [FromQuery] string? resultado)
     {
         Func<BaseItem, bool>? visible = Visibilidad();
         if (visible is null)
@@ -286,7 +282,13 @@ public class PremiosController : ControllerBase
             "nominada" or "nominadas" => "nominada",
             _ => "todas",
         };
-        Indice indice = await _indice.ObtenerAsync(cancelar).ConfigureAwait(false);
+        Indice? indice = _indice.Actual();
+        if (indice is null)
+        {
+            // Aún se está preparando (unos segundos tras arrancar Jellyfin): la web vuelve a preguntar.
+            return new RespuestaVista(premio, edicion, categoria, modo, null, null, null, null, null, null, true);
+        }
+
         // Qué ve este usuario, con los elementos que ya guarda el índice (sin volver a buscarlos).
         var vistos = new Dictionary<Guid, bool>();
         bool VeT(TituloEnEdicion t)

@@ -42,40 +42,50 @@ public sealed class IndicePremios : IDisposable
         _log = log;
     }
 
-    /// <summary>El índice actual (lo construye si aún no existe; si ha caducado, lo rehace en segundo plano).</summary>
-    /// <param name="cancelar">Cancelación.</param>
-    /// <returns>Índice.</returns>
-    public async Task<Indice> ObtenerAsync(CancellationToken cancelar)
+    /// <summary>
+    /// El índice ya construido, o null si aún se está preparando (en ese caso lo empieza a preparar en segundo
+    /// plano). Nunca espera: la construcción no depende de ninguna petición, así que si el navegador corta la
+    /// espera no se pierde el trabajo. Si ha caducado, se rehace en segundo plano y mientras tanto se sirve el anterior.
+    /// </summary>
+    /// <returns>Índice o null.</returns>
+    public Indice? Actual()
     {
         Indice? actual = _indice;
-        if (actual is null)
+        if (actual is null || DateTime.UtcNow - actual.Fecha > Vida)
         {
-            await _construyendo.WaitAsync(cancelar).ConfigureAwait(false);
-            try
-            {
-                actual = _indice ??= Construir();
-            }
-            finally
-            {
-                _construyendo.Release();
-            }
+            Preparar();
         }
-        else if (DateTime.UtcNow - actual.Fecha > Vida && _construyendo.Wait(0, CancellationToken.None))
+
+        return actual;
+    }
+
+    /// <summary>Empieza a construir el índice en segundo plano si no se está construyendo ya.</summary>
+    public void Preparar()
+    {
+        if (!_construyendo.Wait(0, CancellationToken.None))
         {
-            _ = Task.Run(() =>
+            return;
+        }
+
+        _ = Task.Run(
+            () =>
             {
                 try
                 {
                     _indice = Construir();
                 }
+#pragma warning disable CA1031 // Un fallo al construir no debe tumbar Jellyfin: se reintenta en la próxima petición.
+                catch (Exception ex)
+#pragma warning restore CA1031
+                {
+                    _log.IndiceFallido(ex);
+                }
                 finally
                 {
                     _construyendo.Release();
                 }
-            }, CancellationToken.None);
-        }
-
-        return actual;
+            },
+            CancellationToken.None);
     }
 
     /// <inheritdoc />

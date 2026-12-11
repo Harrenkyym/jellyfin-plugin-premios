@@ -155,6 +155,7 @@ public sealed record ElementoVista(Guid ItemId, string? Edicion, int Ganadas, IR
 /// <param name="Ediciones">Con premio y sin edición ni categoría: sus ediciones, de la más reciente a la más antigua.</param>
 /// <param name="Categorias">Con edición: sus categorías en el orden de la gala (para la barra de filtro).</param>
 /// <param name="Elementos">Con edición o categoría: los títulos, primero los que más ganaron.</param>
+/// <param name="Preparando">Si el índice aún se está preparando (vuelve a preguntar en unos segundos).</param>
 public sealed record RespuestaVista(
     string? Premio,
     string? Edicion,
@@ -165,4 +166,5 @@ public sealed record RespuestaVista(
     IReadOnlyList<ResumenPremio>? Premios,
     IReadOnlyList<ResumenEdicion>? Ediciones,
     IReadOnlyList<string>? Categorias,
-    IReadOnlyList<ElementoVista>? Elementos);
+    IReadOnlyList<ElementoVista>? Elementos,
+    bool Preparando = false);
