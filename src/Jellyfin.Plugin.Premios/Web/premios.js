@@ -673,7 +673,7 @@
         }
         return Promise.all(trozos.map(function (t) {
             return c.getItems(c.getCurrentUserId(), {
-                Ids: t.join(','), Fields: 'ProductionYear,ProductionLocations', EnableImageTypes: 'Primary', ImageTypeLimit: 1
+                Ids: t.join(','), Fields: 'ProductionYear,ProductionLocations,Overview,RunTimeTicks', EnableImageTypes: 'Primary,Backdrop,Logo,Thumb', ImageTypeLimit: 1
             });
         })).then(function (rs) {
             var m = new Map();
@@ -747,9 +747,104 @@
         caja.appendChild(rejilla);
     }
 
+    /* Ficha de la película seleccionada, arriba, como el banner de la portada: fondo, logo, año · país ·
+       duración · notas, y la sinopsis recortada. Como mucho media pantalla. */
+
+    var notasFa = new Map();
+
+    function notaFa(id) {
+        if (notasFa.has(id)) {
+            return notasFa.get(id);
+        }
+        var c = cliente();
+        var p = Promise.resolve(null);
+        if (c && typeof c.accessToken === 'function') {
+            p = fetch(window.location.origin + '/wholphin/ratings/' + id, {
+                headers: { Authorization: 'MediaBrowser Token="' + c.accessToken() + '"' }
+            }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+                var fa = j && (j.ratings || []).filter(function (x) { return x.short === 'FA'; })[0];
+                return fa ? fa.value : null;
+            }).catch(function () { return null; });
+        }
+        notasFa.set(id, p);
+        return p;
+    }
+
+    function imagen(item, tipo, ancho) {
+        var c = cliente();
+        if (tipo === 'Backdrop') {
+            var t = (item.BackdropImageTags || [])[0];
+            return t ? c.getUrl('Items/' + item.Id + '/Images/Backdrop/0', { maxWidth: ancho, quality: 82, tag: t }) : null;
+        }
+        var tag = item.ImageTags && item.ImageTags[tipo];
+        return tag ? c.getUrl('Items/' + item.Id + '/Images/' + tipo, { maxWidth: ancho, quality: 90, tag: tag }) : null;
+    }
+
+    function duracionTexto(item) {
+        var min = item.RunTimeTicks ? Math.round(item.RunTimeTicks / 600000000) : 0;
+        if (!min || item.Type === 'Series') {
+            return '';
+        }
+        return min >= 60 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min' : min + ' min';
+    }
+
+    function pintarHeroe(heroe, item) {
+        if (!item || heroe.getAttribute('data-id') === item.Id) {
+            return;
+        }
+        heroe.setAttribute('data-id', item.Id);
+        var fondo = imagen(item, 'Backdrop', 1920) || imagen(item, 'Thumb', 1920);
+        heroe.style.backgroundImage = fondo ? 'url("' + fondo + '")' : '';
+        var info = heroe.querySelector('.premios-heroe-info');
+        info.textContent = '';
+        var logo = imagen(item, 'Logo', 800);
+        if (logo) {
+            var im = el('img', 'premios-heroe-logo');
+            im.alt = item.Name;
+            im.src = logo;
+            info.appendChild(im);
+        } else {
+            info.appendChild(el('h2', 'premios-heroe-titulo', item.Name));
+        }
+        var meta = el('div', 'premios-heroe-meta');
+        [item.ProductionYear, (item.ProductionLocations || [])[0], duracionTexto(item)].filter(Boolean).forEach(function (t) {
+            meta.appendChild(el('span', null, String(t)));
+        });
+        var fa = el('span', 'premios-heroe-nota');
+        meta.appendChild(fa);
+        if (typeof item.CommunityRating === 'number') {
+            var imdb = el('span', 'premios-heroe-nota');
+            imdb.appendChild(el('b', 'premios-heroe-imdb', 'IMDb'));
+            imdb.appendChild(document.createTextNode(' ' + item.CommunityRating.toFixed(1).replace('.', ',')));
+            meta.appendChild(imdb);
+        }
+        info.appendChild(meta);
+        if (item.Overview) {
+            info.appendChild(el('p', 'premios-heroe-sinopsis', item.Overview.replace(/\s*\(FILMAFFINITY\)\s*$/i, '')));
+        }
+        notaFa(item.Id).then(function (v) {
+            if (v != null && heroe.getAttribute('data-id') === item.Id) {
+                fa.appendChild(el('b', 'premios-heroe-fa', 'FA'));
+                fa.appendChild(document.createTextNode(' ' + Number(v).toFixed(1).replace('.', ',')));
+            }
+        });
+    }
+
+    function crearHeroe(caja) {
+        var heroe = el('section', 'premios-heroe');
+        heroe.setAttribute('aria-label', 'Película seleccionada');
+        heroe.appendChild(el('div', 'premios-heroe-velo'));
+        heroe.appendChild(el('div', 'premios-heroe-info'));
+        caja.appendChild(heroe);
+        return heroe;
+    }
+
     function pintarEdicion(caja, r, items) {
         var titulo = r.Edicion ? r.Premio + ' ' + r.Edicion : r.Premio + ' · ' + sinLista(r.Categoria);
         migas(caja, r.Premio, r.Edicion || null);
+        var heroe = crearHeroe(caja);
+        var primero = r.Elementos.map(function (e) { return items.get(normId(e.ItemId)); }).filter(Boolean)[0];
+        pintarHeroe(heroe, primero);
         var ganadoras = r.Elementos.filter(function (e) { return r.Categoria ? ganoEn(e, r.Categoria) : e.Ganadas > 0; }).length;
         cabecera(caja, titulo, r.Descripcion, plural(r.Elementos.length, 'título', 'títulos')
             + (ganadoras ? ' · ' + ganadoras + (ganadoras === 1 ? ' ganadora' : ' ganadoras') : ''));
@@ -789,7 +884,16 @@
         r.Elementos.forEach(function (e) {
             var item = items.get(normId(e.ItemId));
             if (item) {
-                rejilla.appendChild(tarjeta(item, e, r.Categoria, r.Edicion ? null : e.Edicion));
+                var t = tarjeta(item, e, r.Categoria, r.Edicion ? null : e.Edicion);
+                var espera = null;
+                var mostrar = function () {
+                    clearTimeout(espera);
+                    espera = setTimeout(function () { pintarHeroe(heroe, item); }, 120);
+                };
+                t.addEventListener('mouseenter', mostrar);
+                t.addEventListener('focus', mostrar);
+                t.addEventListener('mouseleave', function () { clearTimeout(espera); });
+                rejilla.appendChild(t);
             }
         });
         if (!rejilla.firstChild) {

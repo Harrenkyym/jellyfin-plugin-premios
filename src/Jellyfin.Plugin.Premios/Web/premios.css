@@ -379,3 +379,107 @@
     opacity: .65;
     text-align: center;
 }
+
+/* Ficha de la película seleccionada (arriba de la vista), como el banner de la portada. */
+.premios-vista-abierta .mainAnimatedPages {
+    visibility: hidden;
+}
+
+.premios-heroe {
+    position: sticky;
+    top: -1.5em;
+    z-index: 5;
+    height: min(50vh, 30em);
+    min-height: 15em;
+    margin: .8em -3.6% 1.2em;
+    background: #000 center 20% / cover no-repeat;
+    transition: background-image .25s ease;
+    overflow: hidden;
+}
+
+.premios-heroe-velo {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(90deg, rgba(16, 16, 16, .96) 0%, rgba(16, 16, 16, .8) 38%, rgba(16, 16, 16, 0) 72%),
+        linear-gradient(0deg, #101010 0, rgba(16, 16, 16, 0) 30%);
+}
+
+.premios-heroe-info {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: .55em;
+    height: 100%;
+    max-width: min(40em, 55%);
+    padding: 1.2em 3.6% 1.4em;
+    box-sizing: border-box;
+}
+
+.premios-heroe-logo {
+    display: block;
+    max-width: min(26em, 100%);
+    max-height: min(8em, 14vh);
+    object-fit: contain;
+    object-position: left bottom;
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .6));
+}
+
+.premios-heroe-titulo {
+    margin: 0;
+    font-size: 2em;
+}
+
+.premios-heroe-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3em 1em;
+    font-size: .95em;
+    opacity: .9;
+}
+
+.premios-heroe-nota:empty {
+    display: none;
+}
+
+.premios-heroe-fa,
+.premios-heroe-imdb {
+    padding: 0 .3em;
+    border-radius: .2em;
+    font-size: .8em;
+    font-weight: 700;
+}
+
+.premios-heroe-fa {
+    background: #1d70b7;
+    color: #fff;
+}
+
+.premios-heroe-imdb {
+    background: #f5c518;
+    color: #000;
+}
+
+.premios-heroe-sinopsis {
+    margin: 0;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+@media (max-width: 760px) {
+    .premios-heroe-info {
+        max-width: 100%;
+    }
+
+    .premios-heroe-velo {
+        background: linear-gradient(0deg, #101010 0, rgba(16, 16, 16, .85) 55%, rgba(16, 16, 16, .2) 100%);
+    }
+
+    .premios-heroe-sinopsis {
+        -webkit-line-clamp: 3;
+    }
+}
