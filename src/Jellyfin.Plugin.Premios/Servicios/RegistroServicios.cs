@@ -16,5 +16,6 @@ public class RegistroServicios : IPluginServiceRegistrator
         serviceCollection.AddSingleton<PremiosPersonas>();
         serviceCollection.AddSingleton<IndicePremios>();
         serviceCollection.AddSingleton<InfoPremios>();
+        serviceCollection.AddHostedService<PrecalentarIndice>();
     }
 }

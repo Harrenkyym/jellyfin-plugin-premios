@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Harrenkyym/jellyfin-plugin-premios/main/logo.png",
     "versions": [
       {
+        "version": "1.4.1.0",
+        "changelog": "Premios 1.4.1: vista de premios más rápida y precalentada al arrancar Jellyfin",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Harrenkyym/jellyfin-plugin-premios/releases/download/v1.4.1/premios_1.4.1.0.zip",
+        "checksum": "79f7f3b7be6cf1c2d347766e3285fb36",
+        "timestamp": "2026-12-11T01:56:18Z"
+      },
+      {
         "version": "1.4.0.0",
         "changelog": "Premios 1.4.0: vista de premios sin colecciones (Premios › Premio › Año, con Ganadoras y categorías); API /Premios/Vista; enlaces de las fichas a la vista",
         "targetAbi": "12.4.0.0",
