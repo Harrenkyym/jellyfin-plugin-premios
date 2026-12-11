@@ -9,7 +9,7 @@ namespace Jellyfin.Plugin.Premios.Servicios;
 /// Construye el índice de premios poco después de arrancar Jellyfin, para que nadie tenga que esperarlo
 /// la primera vez que abre la vista de premios.
 /// </summary>
-public sealed class PrecalentarIndice : IHostedService
+public sealed class PrecalentarIndice : IHostedService, IDisposable
 {
     private static readonly TimeSpan Espera = TimeSpan.FromMinutes(2);
 
@@ -46,6 +46,9 @@ public sealed class PrecalentarIndice : IHostedService
             CancellationToken.None);
         return Task.CompletedTask;
     }
+
+    /// <inheritdoc />
+    public void Dispose() => _parar?.Dispose();
 
     /// <inheritdoc />
     public async Task StopAsync(CancellationToken cancellationToken)
