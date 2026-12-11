@@ -110,7 +110,7 @@ public sealed class IndicePremios : IDisposable
                     ediciones[g.Key.Edicion] = titulos;
                 }
 
-                titulos.Add(new TituloEnEdicion(item.Id, g.ToList()));
+                titulos.Add(new TituloEnEdicion(item.Id, g.ToList(), item));
             }
         }
 

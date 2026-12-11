@@ -287,14 +287,14 @@ public class PremiosController : ControllerBase
             _ => "todas",
         };
         Indice indice = await _indice.ObtenerAsync(cancelar).ConfigureAwait(false);
+        // Qué ve este usuario, con los elementos que ya guarda el índice (sin volver a buscarlos).
         var vistos = new Dictionary<Guid, bool>();
-        bool Ve(Guid id)
+        bool VeT(TituloEnEdicion t)
         {
-            if (!vistos.TryGetValue(id, out bool v))
+            if (!vistos.TryGetValue(t.ItemId, out bool v))
             {
-                BaseItem? i = _biblioteca.GetItemById(id);
-                v = i is not null && visible(i);
-                vistos[id] = v;
+                v = visible(t.Item);
+                vistos[t.ItemId] = v;
             }
 
             return v;
@@ -308,8 +308,8 @@ public class PremiosController : ControllerBase
                 .Select(kv => new
                 {
                     Nombre = kv.Key,
-                    Ediciones = kv.Value.Count(e => e.Value.Any(t => Ve(t.ItemId))),
-                    Titulos = kv.Value.SelectMany(e => e.Value).Select(t => t.ItemId).Distinct().Count(Ve),
+                    Ediciones = kv.Value.Count(e => e.Value.Any(t => VeT(t))),
+                    Titulos = kv.Value.SelectMany(e => e.Value).Where(VeT).Select(t => t.ItemId).Distinct().Count(),
                 })
                 .Where(x => x.Titulos > 0)
                 .OrderBy(x => OrdenPremios.Rango(x.Nombre))
@@ -330,8 +330,8 @@ public class PremiosController : ControllerBase
             List<ResumenEdicion> lista = ediciones
                 .Select(e => new ResumenEdicion(
                     e.Key,
-                    e.Value.Count(t => Ve(t.ItemId)),
-                    e.Value.Count(t => Ve(t.ItemId) && t.Premios.Any(Gana))))
+                    e.Value.Count(t => VeT(t)),
+                    e.Value.Count(t => VeT(t) && t.Premios.Any(Gana))))
                 .Where(e => e.Titulos > 0)
                 .OrderByDescending(e => e.Edicion, StringComparer.Ordinal)
                 .ToList();
@@ -343,7 +343,7 @@ public class PremiosController : ControllerBase
             ? ediciones.SelectMany(e => e.Value.Select(t => (e.Key, t)))
             : (ediciones.TryGetValue(edicion, out List<TituloEnEdicion>? t1) ? t1 : new List<TituloEnEdicion>()).Select(t => (edicion, t));
         var titulos = fuente
-            .Where(x => Ve(x.Titulo.ItemId))
+            .Where(x => VeT(x.Titulo))
             .Select(x => (x.Edicion, x.Titulo.ItemId, Premios: (IReadOnlyList<Premio>)x.Titulo.Premios
                 .Where(p => string.IsNullOrWhiteSpace(edicion) ? string.Equals(p.Categoria, categoria, StringComparison.Ordinal) : true)
                 .ToList()))
