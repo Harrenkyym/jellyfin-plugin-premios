@@ -60,7 +60,7 @@ public sealed class IndicePremios : IDisposable
                 _construyendo.Release();
             }
         }
-        else if (DateTime.UtcNow - actual.Fecha > Vida && _construyendo.Wait(0))
+        else if (DateTime.UtcNow - actual.Fecha > Vida && _construyendo.Wait(0, CancellationToken.None))
         {
             _ = Task.Run(() =>
             {
@@ -72,7 +72,7 @@ public sealed class IndicePremios : IDisposable
                 {
                     _construyendo.Release();
                 }
-            });
+            }, CancellationToken.None);
         }
 
         return actual;
@@ -115,7 +115,8 @@ public sealed class IndicePremios : IDisposable
         }
 
         var indice = new Indice(DateTime.UtcNow, porPremio);
-        _log.IndiceConstruido(porPremio.Count, porPremio.Sum(p => p.Value.Count), items.Count, reloj.ElapsedMilliseconds);
+        int nEdiciones = porPremio.Sum(p => p.Value.Count);
+        _log.IndiceConstruido(porPremio.Count, nEdiciones, items.Count, reloj.ElapsedMilliseconds);
         return indice;
     }
 }
