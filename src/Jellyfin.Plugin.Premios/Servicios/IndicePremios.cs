@@ -21,7 +21,7 @@ namespace Jellyfin.Plugin.Premios.Servicios;
 public sealed class IndicePremios : IDisposable
 {
     /// <summary>Cada cuánto se rehace.</summary>
-    public static readonly TimeSpan Vida = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan Vida = TimeSpan.FromMinutes(30);
 
     private readonly ILibraryManager _biblioteca;
     private readonly ServicioPremios _premios;
