@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Harrenkyym/jellyfin-plugin-premios/main/logo.png",
     "versions": [
       {
+        "version": "1.4.0.0",
+        "changelog": "Premios 1.4.0: vista de premios sin colecciones (Premios › Premio › Año, con Ganadoras y categorías); API /Premios/Vista; enlaces de las fichas a la vista",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Harrenkyym/jellyfin-plugin-premios/releases/download/v1.4.0/premios_1.4.0.0.zip",
+        "checksum": "e557d9cf61afab1b88d6e1c02f4f4c1c",
+        "timestamp": "2026-12-11T01:43:20Z"
+      },
+      {
         "version": "1.3.0.0",
         "changelog": "Premios 1.3.0: las listas (AFI) sin ganadoras ni nominadas; nombre del intérprete en las categorías de actor y actriz",
         "targetAbi": "12.4.0.0",
