@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Harrenkyym/jellyfin-plugin-premios/main/logo.png",
     "versions": [
       {
+        "version": "1.4.2.0",
+        "changelog": "Premios 1.4.2: la vista de premios ya no se queda en «Cargando…» (índice en segundo plano) y va debajo de la cabecera",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Harrenkyym/jellyfin-plugin-premios/releases/download/v1.4.2/premios_1.4.2.0.zip",
+        "checksum": "3b997aa7ac0a0271726a53f212e751b5",
+        "timestamp": "2026-12-11T03:18:00Z"
+      },
+      {
         "version": "1.4.1.0",
         "changelog": "Premios 1.4.1: vista de premios más rápida y precalentada al arrancar Jellyfin",
         "targetAbi": "12.4.0.0",
