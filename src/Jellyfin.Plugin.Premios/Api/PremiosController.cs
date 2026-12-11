@@ -5,6 +5,8 @@ using System.Linq;
 using System.Net.Mime;
 using System.Reflection;
 using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
 using Jellyfin.Plugin.Premios.Modelo;
 using Jellyfin.Plugin.Premios.Servicios;
 using MediaBrowser.Controller.Entities;
@@ -33,6 +35,8 @@ public class PremiosController : ControllerBase
     private readonly IUserManager _usuarios;
     private readonly ServicioPremios _premios;
     private readonly PremiosPersonas _personas;
+    private readonly IndicePremios _indice;
+    private readonly InfoPremios _info;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PremiosController"/> class.
@@ -41,8 +45,12 @@ public class PremiosController : ControllerBase
     /// <param name="usuarios">Usuarios.</param>
     /// <param name="premios">Servicio de premios.</param>
     /// <param name="personas">Premios de las personas.</param>
-    public PremiosController(ILibraryManager biblioteca, IUserManager usuarios, ServicioPremios premios, PremiosPersonas personas)
+    /// <param name="indice">Índice de premios de la videoteca.</param>
+    /// <param name="info">Qué es cada premio.</param>
+    public PremiosController(ILibraryManager biblioteca, IUserManager usuarios, ServicioPremios premios, PremiosPersonas personas, IndicePremios indice, InfoPremios info)
     {
+        _indice = indice;
+        _info = info;
         _personas = personas;
         _biblioteca = biblioteca;
         _usuarios = usuarios;
@@ -242,6 +250,144 @@ public class PremiosController : ControllerBase
         }).ToList();
 
         return new RespuestaPersona(persona.Id, premios);
+    }
+
+    /// <summary>
+    /// Vista de premios sin colecciones: lista de premios, ediciones de un premio, títulos de una edición o
+    /// títulos de una categoría en todos los años. Sustituye a las colecciones de la biblioteca Premios.
+    /// </summary>
+    /// <param name="premio">Premio («Óscar»). Sin él, la lista de premios.</param>
+    /// <param name="edicion">Edición («2024»). Con premio y sin edición ni categoría, la lista de ediciones.</param>
+    /// <param name="categoria">Categoría exacta. Con edición, filtra; sin edición, la categoría en todos los años.</param>
+    /// <param name="resultado">ganadora (ganaron algo), nominada (no ganaron nada) o todas.</param>
+    /// <param name="cancelar">Cancelación.</param>
+    /// <returns>Premios, ediciones o títulos.</returns>
+    /// <response code="200">Vista (listas vacías si no hay nada).</response>
+    [HttpGet("Vista")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<RespuestaVista>> GetVista(
+        [FromQuery] string? premio,
+        [FromQuery] string? edicion,
+        [FromQuery] string? categoria,
+        [FromQuery] string? resultado,
+        CancellationToken cancelar)
+    {
+        Func<BaseItem, bool>? visible = Visibilidad();
+        if (visible is null)
+        {
+            return Unauthorized();
+        }
+
+        string modo = resultado?.ToLowerInvariant() switch
+        {
+            "ganadora" or "ganadoras" => "ganadora",
+            "nominada" or "nominadas" => "nominada",
+            _ => "todas",
+        };
+        Indice indice = await _indice.ObtenerAsync(cancelar).ConfigureAwait(false);
+        var vistos = new Dictionary<Guid, bool>();
+        bool Ve(Guid id)
+        {
+            if (!vistos.TryGetValue(id, out bool v))
+            {
+                BaseItem? i = _biblioteca.GetItemById(id);
+                v = i is not null && visible(i);
+                vistos[id] = v;
+            }
+
+            return v;
+        }
+
+        static bool Gana(Premio p) => p.Ganadora && !ServicioPremios.EsLista(p.Categoria);
+
+        if (string.IsNullOrWhiteSpace(premio))
+        {
+            List<ResumenPremio> premios = indice.PorPremio
+                .Select(kv => new
+                {
+                    Nombre = kv.Key,
+                    Ediciones = kv.Value.Count(e => e.Value.Any(t => Ve(t.ItemId))),
+                    Titulos = kv.Value.SelectMany(e => e.Value).Select(t => t.ItemId).Distinct().Count(Ve),
+                })
+                .Where(x => x.Titulos > 0)
+                .OrderBy(x => OrdenPremios.Rango(x.Nombre))
+                .ThenBy(x => x.Nombre, StringComparer.CurrentCulture)
+                .Select(x => new ResumenPremio(x.Nombre, _info.De(x.Nombre).Tipo, x.Ediciones, x.Titulos))
+                .ToList();
+            return new RespuestaVista(null, null, null, modo, null, null, premios, null, null, null);
+        }
+
+        (string? tipo, string? descripcion) = _info.De(premio);
+        if (!indice.PorPremio.TryGetValue(premio, out Dictionary<string, List<TituloEnEdicion>>? ediciones))
+        {
+            return new RespuestaVista(premio, edicion, categoria, modo, tipo, descripcion, null, Array.Empty<ResumenEdicion>(), Array.Empty<string>(), Array.Empty<ElementoVista>());
+        }
+
+        if (string.IsNullOrWhiteSpace(edicion) && string.IsNullOrWhiteSpace(categoria))
+        {
+            List<ResumenEdicion> lista = ediciones
+                .Select(e => new ResumenEdicion(
+                    e.Key,
+                    e.Value.Count(t => Ve(t.ItemId)),
+                    e.Value.Count(t => Ve(t.ItemId) && t.Premios.Any(Gana))))
+                .Where(e => e.Titulos > 0)
+                .OrderByDescending(e => e.Edicion, StringComparer.Ordinal)
+                .ToList();
+            return new RespuestaVista(premio, null, null, modo, tipo, descripcion, null, lista, null, null);
+        }
+
+        // Títulos de una edición, o de una categoría en todos los años.
+        IEnumerable<(string Edicion, TituloEnEdicion Titulo)> fuente = string.IsNullOrWhiteSpace(edicion)
+            ? ediciones.SelectMany(e => e.Value.Select(t => (e.Key, t)))
+            : (ediciones.TryGetValue(edicion, out List<TituloEnEdicion>? t1) ? t1 : new List<TituloEnEdicion>()).Select(t => (edicion, t));
+        var titulos = fuente
+            .Where(x => Ve(x.Titulo.ItemId))
+            .Select(x => (x.Edicion, x.Titulo.ItemId, Premios: (IReadOnlyList<Premio>)x.Titulo.Premios
+                .Where(p => string.IsNullOrWhiteSpace(edicion) ? string.Equals(p.Categoria, categoria, StringComparison.Ordinal) : true)
+                .ToList()))
+            .Where(x => x.Premios.Count > 0)
+            .ToList();
+
+        IReadOnlyList<string> categorias = OrdenCategorias.Ordenar(
+            titulos.SelectMany(x => x.Premios).Select(p => p.Categoria).Distinct(StringComparer.Ordinal));
+        var posicion = categorias.Select((c, i) => (c, i)).ToDictionary(x => x.c, x => x.i, StringComparer.Ordinal);
+
+        List<ElementoVista> elementos = titulos
+            .Select((x, orden) =>
+            {
+                var cands = x.Premios
+                    .GroupBy(p => p.Categoria, StringComparer.Ordinal)
+                    .Select(g =>
+                    {
+                        bool lista = ServicioPremios.EsLista(g.Key);
+                        return new CandidaturaDto(g.Key, !lista && g.Any(p => p.Ganadora), lista, Interpretes(x.ItemId, g.Key, g.First().Carpeta));
+                    })
+                    .OrderByDescending(c => c.Ganadora)
+                    .ThenBy(c => posicion[c.Categoria])
+                    .ToList();
+                return (orden, e: new ElementoVista(x.ItemId, string.IsNullOrWhiteSpace(edicion) ? x.Edicion : null, cands.Count(c => c.Ganadora), cands));
+            })
+            .Where(x => !string.IsNullOrWhiteSpace(edicion) && !string.IsNullOrWhiteSpace(categoria)
+                ? x.e.Categorias.Any(c => string.Equals(c.Categoria, categoria, StringComparison.Ordinal))
+                : true)
+            .Where(x => modo switch
+            {
+                "ganadora" => !string.IsNullOrWhiteSpace(edicion) && !string.IsNullOrWhiteSpace(categoria)
+                    ? x.e.Categorias.Any(c => c.Ganadora && string.Equals(c.Categoria, categoria, StringComparison.Ordinal))
+                    : x.e.Ganadas > 0,
+                "nominada" => x.e.Ganadas == 0,
+                _ => true,
+            })
+            .OrderByDescending(x => string.IsNullOrWhiteSpace(edicion) ? x.e.Edicion : null, StringComparer.Ordinal)
+            .ThenByDescending(x => x.e.Ganadas)
+            .ThenByDescending(x => x.e.Categorias.Count)
+            .ThenBy(x => x.orden)
+            .Select(x => x.e)
+            .ToList();
+
+        return new RespuestaVista(premio, edicion, categoria, modo, tipo, descripcion, null, null, categorias, elementos);
     }
 
     /// <summary>Opciones de presentación (para los clientes).</summary>

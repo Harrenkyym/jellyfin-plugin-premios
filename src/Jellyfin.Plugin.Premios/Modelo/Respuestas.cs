@@ -122,3 +122,46 @@ public sealed class PayloadParche
     [System.Text.Json.Serialization.JsonPropertyName("contents")]
     public string? Contents { get; set; }
 }
+
+/// <summary>Un premio en la vista de premios.</summary>
+/// <param name="Nombre">Premio («Óscar»).</param>
+/// <param name="Tipo">premio | festival | critica | gremio | lista (si se sabe).</param>
+/// <param name="Ediciones">Ediciones con algún título de la videoteca.</param>
+/// <param name="Titulos">Títulos distintos de la videoteca con alguna candidatura.</param>
+public sealed record ResumenPremio(string Nombre, string? Tipo, int Ediciones, int Titulos);
+
+/// <summary>Una edición en la vista de un premio.</summary>
+/// <param name="Edicion">Edición («2024»).</param>
+/// <param name="Titulos">Títulos de la videoteca con alguna candidatura.</param>
+/// <param name="Ganadoras">De ellos, los que ganaron algo.</param>
+public sealed record ResumenEdicion(string Edicion, int Titulos, int Ganadoras);
+
+/// <summary>Un título en la vista de una edición (o de una categoría de todos los años).</summary>
+/// <param name="ItemId">Película o serie.</param>
+/// <param name="Edicion">Edición (solo en la vista de una categoría de todos los años).</param>
+/// <param name="Ganadas">Categorías ganadas.</param>
+/// <param name="Categorias">Candidaturas: primero las ganadas; cada grupo, en el orden de la gala.</param>
+public sealed record ElementoVista(Guid ItemId, string? Edicion, int Ganadas, IReadOnlyList<CandidaturaDto> Categorias);
+
+/// <summary>Respuesta de <c>GET /Premios/Vista</c>. Según los parámetros, trae premios, ediciones o títulos.</summary>
+/// <param name="Premio">Premio pedido.</param>
+/// <param name="Edicion">Edición pedida.</param>
+/// <param name="Categoria">Categoría pedida.</param>
+/// <param name="Resultado">ganadora | nominada | todas.</param>
+/// <param name="Tipo">Tipo del premio (premio, festival, critica, gremio, lista), si se sabe.</param>
+/// <param name="Descripcion">Qué es el premio, desde cuándo, quién lo da y su objetivo, si se sabe.</param>
+/// <param name="Premios">Sin premio: todos los premios con títulos en la videoteca.</param>
+/// <param name="Ediciones">Con premio y sin edición ni categoría: sus ediciones, de la más reciente a la más antigua.</param>
+/// <param name="Categorias">Con edición: sus categorías en el orden de la gala (para la barra de filtro).</param>
+/// <param name="Elementos">Con edición o categoría: los títulos, primero los que más ganaron.</param>
+public sealed record RespuestaVista(
+    string? Premio,
+    string? Edicion,
+    string? Categoria,
+    string Resultado,
+    string? Tipo,
+    string? Descripcion,
+    IReadOnlyList<ResumenPremio>? Premios,
+    IReadOnlyList<ResumenEdicion>? Ediciones,
+    IReadOnlyList<string>? Categorias,
+    IReadOnlyList<ElementoVista>? Elementos);

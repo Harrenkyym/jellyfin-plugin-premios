@@ -19,4 +19,7 @@ internal static partial class Registro
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "Premios: script registrado en File Transformation")]
     public static partial void ScriptRegistrado(this ILogger log);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "Premios: índice con {Premios} premios y {Ediciones} ediciones de {Titulos} títulos en {Ms} ms")]
+    public static partial void IndiceConstruido(this ILogger log, int premios, int ediciones, int titulos, long ms);
 }
