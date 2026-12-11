@@ -111,23 +111,14 @@
         return n;
     }
 
-    // Destino de una categoría: su colección; si ya no existe y la edición es una colección, la edición filtrada.
+    // Destino de una categoría: la vista de su premio y año, ya filtrada por esa categoría.
     function hrefCategoria(p) {
-        if (p.ColeccionId) {
-            return enlace(p.ColeccionId, false);
-        }
-        if (p.EdicionId && p.EdicionEsColeccion) {
-            return enlace(p.EdicionId, false) + '&premiosCategoria=' + encodeURIComponent(p.Categoria);
-        }
-        return null;
+        return p.Nombre && p.Edicion ? hrefVista(p.Nombre, p.Edicion, p.Categoria) : null;
     }
 
-    // Destino de la línea de un premio y edición: la edición (colección o carpeta) o, si no hay, el premio.
+    // Destino de la línea de un premio y edición: la vista de ese premio y año.
     function hrefEdicion(p) {
-        if (p.EdicionId) {
-            return enlace(p.EdicionId, !p.EdicionEsColeccion);
-        }
-        return p.PremioId ? enlace(p.PremioId, true) : null;
+        return p.Nombre && p.Edicion ? hrefVista(p.Nombre, p.Edicion) : null;
     }
 
     function enlaceOTexto(href, clase, texto) {
@@ -581,6 +572,262 @@
         observador.observe(pagina, { childList: true, subtree: true });
     }
 
+    /* ---------- Vista de premios (sin colecciones): Premios › Premio › Año ---------- */
+    // Ruta: #/home?premios=1[&premio=Óscar[&edicion=2024]][&categoria=…][&resultado=ganadora|todas]
+    // Se pinta encima de Inicio (que Jellyfin siempre sabe mostrar) y desaparece al salir de esa ruta.
+
+    function hrefVista(premio, edicion, categoria, resultado) {
+        var p = ['premios=1'];
+        if (premio) {
+            p.push('premio=' + encodeURIComponent(premio));
+        }
+        if (edicion) {
+            p.push('edicion=' + encodeURIComponent(edicion));
+        }
+        if (categoria) {
+            p.push('categoria=' + encodeURIComponent(categoria));
+        }
+        if (resultado && resultado !== 'todas') {
+            p.push('resultado=' + encodeURIComponent(resultado));
+        }
+        return '#/home?' + p.join('&');
+    }
+
+    var vista = null;
+    var turnoVista = 0;
+
+    function cerrarVista() {
+        if (vista) {
+            vista.remove();
+            vista = null;
+        }
+        document.documentElement.classList.remove('premios-vista-abierta');
+    }
+
+    function enVista() {
+        return /^#\/home/i.test(window.location.hash || '') && parametros().get('premios') === '1';
+    }
+
+    function contenedorVista() {
+        if (!vista || !vista.isConnected) {
+            vista = el('div', 'premios-vista');
+            vista.setAttribute('role', 'main');
+            document.body.appendChild(vista);
+        }
+        var cab = document.querySelector('.skinHeader');
+        vista.style.top = (cab ? cab.offsetHeight : 64) + 'px';
+        document.documentElement.classList.add('premios-vista-abierta');
+        vista.textContent = '';
+        vista.scrollTop = 0;
+        return vista;
+    }
+
+    function migas(caja, premio, edicion) {
+        var nav = el('nav', 'premios-migas');
+        nav.setAttribute('aria-label', 'Ruta');
+        nav.appendChild(enlaceOTexto(hrefVista(), null, 'Premios'));
+        if (premio) {
+            nav.appendChild(document.createTextNode(' › '));
+            nav.appendChild(enlaceOTexto(edicion ? hrefVista(premio) : null, null, premio));
+        }
+        if (edicion) {
+            nav.appendChild(document.createTextNode(' › '));
+            nav.appendChild(el('span', null, edicion));
+        }
+        caja.appendChild(nav);
+    }
+
+    function cabecera(caja, titulo, descripcion, resumen) {
+        caja.appendChild(el('h1', 'premios-vista-titulo', titulo));
+        if (resumen) {
+            caja.appendChild(el('p', 'premios-vista-resumen', resumen));
+        }
+        if (descripcion) {
+            caja.appendChild(el('p', 'premios-vista-descripcion', descripcion));
+        }
+    }
+
+    function datosTitulos(ids) {
+        var c = cliente();
+        if (!c || !ids.length) {
+            return Promise.resolve(new Map());
+        }
+        var trozos = [];
+        for (var i = 0; i < ids.length; i += 150) {
+            trozos.push(ids.slice(i, i + 150));
+        }
+        return Promise.all(trozos.map(function (t) {
+            return c.getItems(c.getCurrentUserId(), {
+                Ids: t.join(','), Fields: 'ProductionYear,ProductionLocations', EnableImageTypes: 'Primary', ImageTypeLimit: 1
+            });
+        })).then(function (rs) {
+            var m = new Map();
+            rs.forEach(function (r) {
+                (r.Items || []).forEach(function (i) { m.set(normId(i.Id), i); });
+            });
+            return m;
+        });
+    }
+
+    function tarjeta(item, info, categoria, edicionDeLaFila) {
+        var a = el('a', 'premios-tarjeta');
+        a.href = enlace(item.Id, false);
+        var poster = el('div', 'premios-poster');
+        var tag = item.ImageTags && item.ImageTags.Primary;
+        if (tag) {
+            var c = cliente();
+            poster.style.backgroundImage = 'url("' + c.getUrl('Items/' + item.Id + '/Images/Primary', { maxHeight: 480, quality: 90, tag: tag }) + '")';
+        } else {
+            poster.appendChild(el('span', 'premios-poster-texto', item.Name));
+        }
+        var gano = categoria ? ganoEn(info, categoria) : info.Ganadas > 0;
+        if (gano && config.MostrarBanda) {
+            var banda = el('div', 'premios-banda');
+            banda.setAttribute('aria-label', config.TextoBanda);
+            banda.appendChild(el('span', null, config.TextoBanda));
+            poster.appendChild(banda);
+        }
+        a.appendChild(poster);
+        a.appendChild(el('div', 'premios-tarjeta-titulo', item.Name));
+        var linea = [edicionDeLaFila ? edicionDeLaFila : item.ProductionYear].filter(Boolean).join(' · ');
+        if (linea) {
+            a.appendChild(el('div', 'premios-tarjeta-anio', String(linea)));
+        }
+        var tmp = el('div');
+        pintarCategorias(tmp, info, categoria);
+        if (tmp.firstChild) {
+            a.appendChild(tmp.firstChild);
+        }
+        return a;
+    }
+
+    function pintarPremios(caja, r) {
+        migas(caja);
+        cabecera(caja, 'Premios', null, plural(r.Premios.length, 'premio', 'premios') + ' con películas o series de la videoteca');
+        var rejilla = el('div', 'premios-rejilla-premios');
+        r.Premios.forEach(function (p) {
+            var a = el('a', 'premios-ficha-premio');
+            a.href = hrefVista(p.Nombre);
+            a.appendChild(el('span', 'premios-ficha-premio-nombre', p.Nombre));
+            a.appendChild(el('span', 'premios-ficha-premio-datos',
+                plural(p.Ediciones, 'edición', 'ediciones') + ' · ' + plural(p.Titulos, 'título', 'títulos')
+                + (p.Tipo === 'lista' ? ' · lista' : '')));
+            rejilla.appendChild(a);
+        });
+        caja.appendChild(rejilla);
+    }
+
+    function pintarEdiciones(caja, r) {
+        migas(caja, r.Premio);
+        cabecera(caja, r.Premio, r.Descripcion, plural(r.Ediciones.length, 'edición', 'ediciones'));
+        var rejilla = el('div', 'premios-rejilla-ediciones');
+        r.Ediciones.forEach(function (e) {
+            var a = el('a', 'premios-ficha-premio');
+            a.href = hrefVista(r.Premio, e.Edicion);
+            a.appendChild(el('span', 'premios-ficha-premio-nombre', e.Edicion));
+            a.appendChild(el('span', 'premios-ficha-premio-datos', plural(e.Titulos, 'título', 'títulos')
+                + (e.Ganadoras ? ' · ' + e.Ganadoras + (e.Ganadoras === 1 ? ' ganadora' : ' ganadoras') : '')));
+            rejilla.appendChild(a);
+        });
+        caja.appendChild(rejilla);
+    }
+
+    function pintarEdicion(caja, r, items) {
+        var titulo = r.Edicion ? r.Premio + ' ' + r.Edicion : r.Premio + ' · ' + sinLista(r.Categoria);
+        migas(caja, r.Premio, r.Edicion || null);
+        var ganadoras = r.Elementos.filter(function (e) { return r.Categoria ? ganoEn(e, r.Categoria) : e.Ganadas > 0; }).length;
+        cabecera(caja, titulo, r.Descripcion, plural(r.Elementos.length, 'título', 'títulos')
+            + (ganadoras ? ' · ' + ganadoras + (ganadoras === 1 ? ' ganadora' : ' ganadoras') : ''));
+
+        // Pestañas (Ganadoras · Todas) y categorías
+        var barra = el('div', 'premios-barra');
+        var hayGanadoras = r.Resultado === 'ganadora' || r.Elementos.some(function (e) { return e.Ganadas > 0; });
+        var pestanas = el('div', 'premios-chips');
+        pestanas.setAttribute('role', 'tablist');
+        [['todas', 'Todas'], ['ganadora', 'Ganadoras']].forEach(function (p) {
+            if (p[0] === 'ganadora' && !hayGanadoras) {
+                return;
+            }
+            var a = el('a', 'premios-chip', p[1]);
+            a.href = hrefVista(r.Premio, r.Edicion, r.Categoria, p[0]);
+            a.setAttribute('aria-pressed', String(r.Resultado === p[0]));
+            pestanas.appendChild(a);
+        });
+        barra.appendChild(pestanas);
+        if (r.Edicion && r.Categorias && r.Categorias.length > 1) {
+            var chips = el('div', 'premios-chips premios-chips-categorias');
+            chips.setAttribute('aria-label', 'Filtrar por categoría');
+            [null].concat(r.Categorias).forEach(function (cat) {
+                var a = el('a', 'premios-chip', cat ? corto(cat) : 'Todas las categorías');
+                a.href = hrefVista(r.Premio, r.Edicion, cat, r.Resultado);
+                if (cat) {
+                    a.title = cat;
+                }
+                a.setAttribute('aria-pressed', String((r.Categoria || null) === cat));
+                chips.appendChild(a);
+            });
+            barra.appendChild(chips);
+        }
+        caja.appendChild(barra);
+
+        var rejilla = el('div', 'premios-rejilla');
+        r.Elementos.forEach(function (e) {
+            var item = items.get(normId(e.ItemId));
+            if (item) {
+                rejilla.appendChild(tarjeta(item, e, r.Categoria, r.Edicion ? null : e.Edicion));
+            }
+        });
+        if (!rejilla.firstChild) {
+            rejilla.appendChild(el('p', 'premios-vista-resumen', 'No hay títulos con este filtro.'));
+        }
+        caja.appendChild(rejilla);
+    }
+
+    function abrirVista() {
+        if (!enVista()) {
+            cerrarVista();
+            return false;
+        }
+        var miTurno = ++turnoVista;
+        var q = parametros();
+        var ruta = 'Premios/Vista?' + ['premio', 'edicion', 'categoria', 'resultado']
+            .filter(function (k) { return q.get(k); })
+            .map(function (k) { return k + '=' + encodeURIComponent(q.get(k)); }).join('&');
+        var caja = contenedorVista();
+        caja.appendChild(el('p', 'premios-vista-resumen', 'Cargando…'));
+        cargarConfig().then(function () {
+            return getJSON(ruta);
+        }).then(function (r) {
+            if (miTurno !== turnoVista || !enVista()) {
+                return null;
+            }
+            if (r.Premios) {
+                caja.textContent = '';
+                pintarPremios(caja, r);
+                return null;
+            }
+            if (r.Ediciones) {
+                caja.textContent = '';
+                pintarEdiciones(caja, r);
+                return null;
+            }
+            return datosTitulos((r.Elementos || []).map(function (e) { return normId(e.ItemId); })).then(function (items) {
+                if (miTurno !== turnoVista || !enVista()) {
+                    return;
+                }
+                caja.textContent = '';
+                pintarEdicion(caja, r, items);
+            });
+        }).catch(function (e) {
+            caja.textContent = '';
+            caja.appendChild(el('p', 'premios-vista-resumen', 'No se han podido cargar los premios.'));
+            if (window.console) {
+                console.debug('[Premios]', e);
+            }
+        });
+        return true;
+    }
+
     /* ---------- Ciclo ---------- */
 
     function limpiar(idActual) {
@@ -617,8 +864,28 @@
         });
     }
 
+    // Abrir la biblioteca Premios lleva a la vista de premios (la biblioteca ya no tiene colecciones).
+    function redirigirBiblioteca() {
+        var q = parametros();
+        var h = window.location.hash || '';
+        var id = q.get('parentId') || q.get('topParentId') || (/details/i.test(h) ? q.get('id') : null);
+        if (!id || enVista()) {
+            return;
+        }
+        cargarConfig().then(function (c) {
+            if (c.BibliotecaId && normId(c.BibliotecaId) === normId(id)) {
+                window.location.replace(window.location.pathname + window.location.search + hrefVista());
+            }
+        }).catch(function () { });
+    }
+
     function procesar() {
         var miTurno = ++turno;
+        redirigirBiblioteca();
+        if (abrirVista()) {
+            limpiar(null);
+            return;
+        }
         var id = idDeRuta();
         limpiar(id);
         if (!id) {

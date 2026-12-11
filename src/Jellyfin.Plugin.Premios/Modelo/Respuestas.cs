@@ -113,7 +113,8 @@ public sealed record RespuestaGanadoras(Guid ColeccionId, string? Carpeta, IRead
 /// <param name="MostrarBanda">Mostrar la banda en la ganadora.</param>
 /// <param name="TextoBanda">Texto de la banda.</param>
 /// <param name="Version">Versión del plugin.</param>
-public sealed record RespuestaConfig(bool MostrarBloqueFicha, string TituloBloque, bool MostrarBanda, string TextoBanda, string Version);
+/// <param name="BibliotecaId">Id de la biblioteca Premios (al abrirla, la web muestra la vista de premios).</param>
+public sealed record RespuestaConfig(bool MostrarBloqueFicha, string TituloBloque, bool MostrarBanda, string TextoBanda, string Version, Guid? BibliotecaId);
 
 /// <summary>Carga que File Transformation pasa a la función de transformación.</summary>
 public sealed class PayloadParche

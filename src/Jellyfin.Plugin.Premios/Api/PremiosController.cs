@@ -395,7 +395,6 @@ public class PremiosController : ControllerBase
     [HttpGet("Config")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Las acciones de MVC son de instancia.")]
     public ActionResult<RespuestaConfig> GetConfig()
     {
         Configuration.PluginConfiguration c = Plugin.Instance?.Configuration ?? new Configuration.PluginConfiguration();
@@ -404,7 +403,15 @@ public class PremiosController : ControllerBase
             c.TituloBloque,
             c.MostrarBanda,
             c.TextoBanda,
-            Plugin.Instance?.Version.ToString() ?? "0");
+            Plugin.Instance?.Version.ToString() ?? "0",
+            BibliotecaPremiosId(c.BibliotecaPremios));
+    }
+
+    private Guid? BibliotecaPremiosId(string? nombre)
+    {
+        string? id = _biblioteca.GetVirtualFolders()
+            .FirstOrDefault(v => string.Equals(v.Name, nombre ?? "Premios", StringComparison.OrdinalIgnoreCase))?.ItemId;
+        return Guid.TryParse(id, out Guid g) ? g : null;
     }
 
     /// <summary>Script de Jellyfin web (lo inyecta File Transformation en index.html).</summary>

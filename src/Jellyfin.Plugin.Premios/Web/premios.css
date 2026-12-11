@@ -223,3 +223,159 @@
 .premios-cat--lista {
     opacity: .85;
 }
+
+/* ---------- Vista de premios (Premios › Premio › Año) ---------- */
+
+.premios-vista-abierta body {
+    overflow: hidden;
+}
+
+.premios-vista {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    overflow-y: auto;
+    padding: 1.5em 3.3% 4em;
+    box-sizing: border-box;
+    background: #101010;
+    color: #eee;
+}
+
+.theme-light .premios-vista {
+    background: #f2f2f2;
+    color: #111;
+}
+
+.premios-vista a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.premios-migas {
+    font-size: .9em;
+    opacity: .75;
+}
+
+.premios-migas a:hover,
+.premios-migas a:focus-visible {
+    text-decoration: underline;
+}
+
+.premios-vista-titulo {
+    margin: .3em 0 .2em;
+    font-size: 2em;
+}
+
+.premios-vista-resumen {
+    margin: 0 0 .6em;
+    opacity: .75;
+}
+
+.premios-vista-descripcion {
+    max-width: 60em;
+    margin: 0 0 1em;
+    line-height: 1.5;
+    opacity: .9;
+}
+
+.premios-vista .premios-chips {
+    margin-bottom: .6em;
+}
+
+.premios-vista a.premios-chip {
+    display: inline-flex;
+    align-items: center;
+}
+
+.premios-rejilla,
+.premios-rejilla-premios,
+.premios-rejilla-ediciones {
+    display: grid;
+    gap: 1.6em 1em;
+    margin-top: 1em;
+}
+
+.premios-rejilla {
+    grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr));
+}
+
+.premios-rejilla-premios {
+    grid-template-columns: repeat(auto-fill, minmax(14em, 1fr));
+    gap: .8em;
+}
+
+.premios-rejilla-ediciones {
+    grid-template-columns: repeat(auto-fill, minmax(10em, 1fr));
+    gap: .8em;
+}
+
+.premios-ficha-premio {
+    display: flex;
+    flex-direction: column;
+    gap: .2em;
+    padding: .9em 1em;
+    border-radius: .5em;
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid rgba(255, 255, 255, .12);
+}
+
+.premios-ficha-premio:hover,
+.premios-ficha-premio:focus-visible {
+    background: rgba(255, 255, 255, .14);
+    outline: none;
+}
+
+.premios-ficha-premio-nombre {
+    font-weight: 700;
+    font-size: 1.1em;
+}
+
+.premios-ficha-premio-datos {
+    font-size: .85em;
+    opacity: .7;
+}
+
+.premios-tarjeta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.premios-tarjeta:focus-visible .premios-poster,
+.premios-tarjeta:hover .premios-poster {
+    outline: 3px solid #00a4dc;
+    outline-offset: 2px;
+}
+
+.premios-poster {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    border-radius: .4em;
+    overflow: hidden;
+    background: #2a2a2a center / cover no-repeat;
+    display: flex;
+    align-items: flex-end;
+}
+
+.premios-poster-texto {
+    padding: .6em;
+    font-weight: 700;
+}
+
+.premios-tarjeta-titulo {
+    margin-top: .45em;
+    font-size: .92em;
+    font-weight: 600;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.premios-tarjeta-anio {
+    font-size: .8em;
+    opacity: .65;
+    text-align: center;
+}
